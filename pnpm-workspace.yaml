@@ -5,6 +5,8 @@ trustPolicy: no-downgrade
 strictDepBuilds: true
 dangerouslyAllowAllBuilds: false
 blockExoticSubdeps: true
+overrides:
+  "miniflare>ws": "^8.23.0"
 packages:
   - packages/*
 allowBuilds:
