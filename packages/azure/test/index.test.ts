@@ -350,6 +350,14 @@ describe("AirhornAzure", () => {
 				options: { tags: "ios-users" },
 			},
 			{
+				to: "android-device-tag",
+				options: { tags: "android-users" },
+			},
+			{
+				to: "fcm-device-tag",
+				options: { tags: "android-users" },
+			},
+			{
 				to: "device-1",
 				options: { platform: "fcm", tags: "ios-users" },
 			},
