@@ -51,9 +51,11 @@ vi.mock("twilio", () => ({
 	default: { Twilio: TwilioMock },
 }));
 
-// Node gives @sendgrid/mail (CommonJS) to ESM as a default export only.
+// Node gives @sendgrid/mail (CommonJS) to ESM as a default export and a
+// MailService export. The default export also has MailService.
 vi.mock("@sendgrid/mail", () => ({
 	default: sgMail,
+	MailService: sgMail.MailService,
 }));
 
 // Export for tests to use
