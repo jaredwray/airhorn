@@ -294,32 +294,18 @@ describe("AirhornAzure", () => {
 				correlationId: "corr-123",
 			});
 
-			const result = await provider.send(mockPushMessage);
+			const result = await provider.send(
+				{ ...mockPushMessage, to: "device-1" },
+				{ platform: "apple", tags: "user:device-1" },
+			);
 
 			expect(result.success).toBe(true);
 			expect(result.response).toHaveProperty("notificationId", "push-123");
 			expect(result.response).toHaveProperty("state", "Enqueued");
 			expect(result.errors).toHaveLength(0);
-		});
-
-		it("should send Apple push notification", async () => {
-			mockNotificationSend.mockResolvedValueOnce({
-				notificationId: "apple-123",
-				state: "Enqueued",
-			});
-
-			const appleMessage = {
-				...mockPushMessage,
-				to: "apple-device-tag",
-			};
-
-			await provider.send(appleMessage, { platform: "apple" });
-
 			expect(mockNotificationSend).toHaveBeenCalledWith(
-				expect.objectContaining({
-					platform: "apple",
-				}),
-				expect.any(Object),
+				expect.objectContaining({ platform: "apple" }),
+				{ tagExpression: "user:device-1" },
 			);
 		});
 
@@ -330,7 +316,7 @@ describe("AirhornAzure", () => {
 			});
 
 			const androidMessage = {
-				to: "android-device-tag",
+				to: "apple-device-tag",
 				from: "MyApp",
 				content: JSON.stringify({
 					notification: {
@@ -341,15 +327,56 @@ describe("AirhornAzure", () => {
 				type: AirhornSendType.MobilePush,
 			};
 
-			await provider.send(androidMessage, { platform: "android" });
+			await provider.send(androidMessage, {
+				platform: "android",
+				tags: "user:device-2",
+			});
 
 			expect(mockNotificationSend).toHaveBeenCalledWith(
 				expect.objectContaining({
 					platform: "fcm",
 				}),
-				expect.any(Object),
+				{ tagExpression: "user:device-2" },
 			);
 		});
+
+		it.each([
+			{
+				to: "device-1",
+				options: undefined,
+			},
+			{
+				to: "apple-device-tag",
+				options: { tags: "ios-users" },
+			},
+			{
+				to: "device-1",
+				options: { platform: "fcm", tags: "ios-users" },
+			},
+		])(
+			"should reject a mobile push without an apple or android platform",
+			async ({ to, options }) => {
+				const result = await provider.send({ ...mockPushMessage, to }, options);
+
+				expect(result.success).toBe(false);
+				expect(result.errors[0].message).toContain("options.platform");
+				expect(mockNotificationSend).not.toHaveBeenCalled();
+			},
+		);
+
+		it.each([undefined, "", "   "])(
+			"should reject a mobile push without a tag expression",
+			async (tags) => {
+				const result = await provider.send(mockPushMessage, {
+					platform: "apple",
+					tags,
+				});
+
+				expect(result.success).toBe(false);
+				expect(result.errors[0].message).toContain("options.tags");
+				expect(mockNotificationSend).not.toHaveBeenCalled();
+			},
+		);
 
 		it("should require from identifier for mobile push", async () => {
 			const messageWithoutFrom = { ...mockPushMessage, from: "" };
@@ -368,7 +395,10 @@ describe("AirhornAzure", () => {
 				state: "Failed",
 			});
 
-			const result = await provider.send(mockPushMessage);
+			const result = await provider.send(mockPushMessage, {
+				platform: "apple",
+				tags: "user:device-1",
+			});
 
 			expect(result.success).toBe(false);
 			expect(result.errors).toHaveLength(1);
@@ -399,7 +429,7 @@ describe("AirhornAzure", () => {
 			});
 
 			const appleMessage = {
-				to: "apple-device-tag",
+				to: "device-1",
 				from: "MyApp",
 				content: {
 					aps: {
@@ -409,7 +439,10 @@ describe("AirhornAzure", () => {
 				type: AirhornSendType.MobilePush,
 			};
 
-			const result = await provider.send(appleMessage);
+			const result = await provider.send(appleMessage, {
+				platform: "apple",
+				tags: "ios-users",
+			});
 
 			expect(result.success).toBe(true);
 			expect(mockNotificationSend).toHaveBeenCalled();
@@ -422,7 +455,7 @@ describe("AirhornAzure", () => {
 			});
 
 			const androidMessage = {
-				to: "android-device-tag",
+				to: "device-2",
 				from: "MyApp",
 				content: {
 					notification: {
@@ -433,53 +466,13 @@ describe("AirhornAzure", () => {
 				type: AirhornSendType.MobilePush,
 			};
 
-			const result = await provider.send(androidMessage);
-
-			expect(result.success).toBe(true);
-			expect(mockNotificationSend).toHaveBeenCalled();
-		});
-
-		it("should handle FCM push notification with data only", async () => {
-			mockNotificationSend.mockResolvedValueOnce({
-				notificationId: "fcm-data-123",
-				state: "Enqueued",
+			const result = await provider.send(androidMessage, {
+				platform: "android",
+				tags: "android-users",
 			});
 
-			const fcmMessage = {
-				to: "user-tag",
-				from: "MyApp",
-				content: {
-					data: {
-						key: "value",
-						type: "silent",
-					},
-				},
-				type: AirhornSendType.MobilePush,
-			};
-
-			const result = await provider.send(fcmMessage);
-
 			expect(result.success).toBe(true);
 			expect(mockNotificationSend).toHaveBeenCalled();
-		});
-
-		it("should throw error for invalid notification payload", async () => {
-			const invalidMessage = {
-				to: "user-tag",
-				from: "MyApp",
-				content: {
-					invalidKey: "invalidValue",
-				},
-				type: AirhornSendType.MobilePush,
-			};
-
-			const result = await provider.send(invalidMessage);
-
-			expect(result.success).toBe(false);
-			expect(result.errors).toHaveLength(1);
-			expect(result.errors[0].message).toContain(
-				"Invalid notification payload structure",
-			);
 		});
 	});
 

@@ -6,6 +6,7 @@ import {
 	mockSgSend,
 	mockSgSetApiKey,
 	mockTwilioCreate,
+	sendGridClients,
 	TwilioMock,
 } from "./setup";
 
@@ -214,6 +215,36 @@ describe("AirhornTwilio", () => {
 			expect(result.success).toBe(false);
 			expect(result.errors).toHaveLength(1);
 			expect(result.errors[0].message).toBe(errorMessage);
+		});
+
+		it("should keep a separate SendGrid key on each instance", async () => {
+			sendGridClients.length = 0;
+			const first = new AirhornTwilio({
+				...mockOptions,
+				sendGridApiKey: "SG.first-key",
+			});
+			new AirhornTwilio({
+				...mockOptions,
+				sendGridApiKey: "SG.second-key",
+			});
+
+			expect(sendGridClients).toHaveLength(2);
+			expect(sendGridClients[0]?.apiKey).toBe("SG.first-key");
+			expect(sendGridClients[1]?.apiKey).toBe("SG.second-key");
+
+			mockSgSend.mockResolvedValueOnce([
+				{
+					statusCode: 202,
+					headers: { "x-message-id": "msg-first" },
+					body: "",
+				},
+			]);
+
+			const result = await first.send(mockEmailMessage);
+
+			expect(result.success).toBe(true);
+			expect(sendGridClients[0]?.apiKey).toBe("SG.first-key");
+			expect(sendGridClients[1]?.apiKey).toBe("SG.second-key");
 		});
 
 		it("should throw error when trying to send email without SendGrid configured", async () => {

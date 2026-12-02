@@ -5,6 +5,14 @@ const mockTwilioCreate = vi.fn();
 const mockSgSend = vi.fn();
 const mockSgSetApiKey = vi.fn();
 
+export type SendGridTestClient = {
+	apiKey?: string;
+	setApiKey: (apiKey: string) => void;
+	send: (message: unknown) => Promise<unknown>;
+};
+
+export const sendGridClients: SendGridTestClient[] = [];
+
 // Mock Twilio constructor
 const TwilioMock = vi.fn(function Twilio() {
 	return {
@@ -14,11 +22,28 @@ const TwilioMock = vi.fn(function Twilio() {
 	};
 });
 
-// Mock SendGrid
-const sgMail = {
-	setApiKey: mockSgSetApiKey,
-	send: mockSgSend,
+// Mock SendGrid. Node exposes a default client and MailService on that object.
+function createSendGridClient(): SendGridTestClient {
+	return {
+		apiKey: undefined,
+		setApiKey(apiKey: string) {
+			this.apiKey = apiKey;
+			mockSgSetApiKey(apiKey);
+		},
+		send(message: unknown) {
+			return mockSgSend(message);
+		},
+	};
+}
+
+const sgMail = createSendGridClient() as SendGridTestClient & {
+	MailService: new () => SendGridTestClient;
 };
+sgMail.MailService = vi.fn(function MailService() {
+	const client = createSendGridClient();
+	sendGridClients.push(client);
+	return client;
+});
 
 // Mock the modules. Node gives twilio (CommonJS) to ESM as a default export
 // only, so the mock has no named Twilio export.

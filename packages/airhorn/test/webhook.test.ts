@@ -60,6 +60,7 @@ describe("AirhornWebhookProvider", () => {
 
 			expect(mockFetch).toHaveBeenCalledWith(mockMessage.to, {
 				method: "POST",
+				redirect: "manual",
 				headers: {
 					"Content-Type": "application/json",
 				},
@@ -93,6 +94,7 @@ describe("AirhornWebhookProvider", () => {
 
 			expect(mockFetch).toHaveBeenCalledWith(webhookUrl, {
 				method: "POST",
+				redirect: "manual",
 				headers: {
 					"Content-Type": "application/json",
 					"X-API-Key": "test-key",
@@ -225,6 +227,7 @@ describe("AirhornWebhookProvider", () => {
 			expect(result.success).toBe(true);
 			expect(mockFetch).toHaveBeenCalledWith(webhookUrl, {
 				method: "POST",
+				redirect: "manual",
 				headers: {
 					"Content-Type": "application/json",
 				},
@@ -254,6 +257,11 @@ describe("AirhornWebhookProvider", () => {
 			expect(result.success).toBe(false);
 			expect(result.errors).toEqual([]);
 			expect(result.response.status).toBe(301);
+			expect(mockFetch).toHaveBeenCalledTimes(1);
+			expect(mockFetch).toHaveBeenCalledWith(
+				mockMessage.to,
+				expect.objectContaining({ redirect: "manual" }),
+			);
 		});
 
 		test("should handle response body parse error", async () => {
@@ -346,6 +354,7 @@ describe("AirhornWebhookProvider", () => {
 			// Verify the webhook was called correctly
 			expect(mockFetch).toHaveBeenCalledWith(webhookUrl, {
 				method: "POST",
+				redirect: "manual",
 				headers: {
 					"Content-Type": "application/json",
 				},
@@ -436,6 +445,7 @@ describe("AirhornWebhookProvider", () => {
 			// Verify the webhook was called with custom headers
 			expect(mockFetch).toHaveBeenCalledWith(webhookUrl, {
 				method: "POST",
+				redirect: "manual",
 				headers: {
 					"Content-Type": "application/json",
 					"X-API-Key": "secret-key-123",

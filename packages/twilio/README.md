@@ -134,7 +134,7 @@ console.log(provider.capabilities); // ['sms', 'email']
 
 - `accountSid` (required): Your Twilio Account SID
 - `authToken` (required): Your Twilio Auth Token
-- `sendGridApiKey` (optional): Your SendGrid API key (enables email support)
+- `sendGridApiKey` (optional): Your SendGrid API key (enables email support). Each AirhornTwilio instance stores its own SendGrid key.
 - `region` (optional): Twilio region
 - `edge` (optional): Twilio edge location
 - `timeout` (optional): The time limit in milliseconds for each Twilio request. Twilio uses 30000 if you do not set it. SendGrid email does not use this value.

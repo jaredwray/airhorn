@@ -30,6 +30,7 @@ export class AirhornWebhookProvider implements AirhornProvider {
 
 			const fetchResponse = await fetch(message.to, {
 				method: "POST",
+				redirect: "manual",
 				headers: {
 					"Content-Type": "application/json",
 					...options?.headers,

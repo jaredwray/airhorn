@@ -585,6 +585,8 @@ await airhorn.sendWebhook("https://mockhttp.org/post", template, data);
 
 The webhook payload posted to the URL includes the rendered `content`, the `from` value (empty if not provided), and a timestamp.
 
+Airhorn does not follow a redirect. A 3xx response is a failed send.
+
 # Statistics
 
 Airhorn provides built-in statistics to help you monitor the performance of your notifications. You can access the statistics instance through the `.statistics` property:
