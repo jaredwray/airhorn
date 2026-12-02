@@ -240,11 +240,11 @@ importers:
   packages/aws:
     dependencies:
       '@aws-sdk/client-ses':
-        specifier: ^3.1177.0
-        version: 3.1177.0
+        specifier: ^3.1178.0
+        version: 3.1178.0
       '@aws-sdk/client-sns':
-        specifier: ^3.1177.0
-        version: 3.1177.0
+        specifier: ^3.1178.0
+        version: 3.1178.0
       airhorn:
         specifier: workspace:^
         version: link:../airhorn
@@ -327,12 +327,12 @@ packages:
     resolution: {integrity: sha512-+GZJIgz1jk86pwEbb3f1BD2bdoSKyWE4Jg4YUc7NMnMozbWemSKYZcw2F4nMaO5qwsL5A8RmioAKW81YktRpIQ==}
     engines: {node: '>=22'}
 
-  '@aws-sdk/client-ses@3.1177.0':
-    resolution: {integrity: sha512-xK0cE4/prIU+KU+CqbS0TFovyV65N5FuLVxeKBRVRGtQFdPfjrAXEbgl1JBtyPYSJwfMgcG0NKP4ea75fgXdlA==}
+  '@aws-sdk/client-ses@3.1178.0':
+    resolution: {integrity: sha512-uNCGVnD9cpNOyabsai47i4uoWfvCWMSV9MC6rVc8VSkPggf+2hmPvGs7/xEt6oXgjEBIfz8QZBY3Mtj23rSATw==}
     engines: {node: '>=20.0.0'}
 
-  '@aws-sdk/client-sns@3.1177.0':
-    resolution: {integrity: sha512-RYRxssZ4JdZn9/Qdnsw5oeN42TlD44OO+fUlW6jYkv7GL/f/ymWMDSZonlwjgGEhDMwIIyKFi3WXAhEGDYGQtw==}
+  '@aws-sdk/client-sns@3.1178.0':
+    resolution: {integrity: sha512-95JK8OXA2ZpTWGxnHWo68AeiBFkrTJWSEoiq4WlH0PvrfoB09Kgzn/X0wf871tGbUPBWSD4giI6I4DM8pBdlkA==}
     engines: {node: '>=20.0.0'}
 
   '@aws-sdk/core@3.981.2':
@@ -3485,7 +3485,7 @@ snapshots:
     dependencies:
       json-schema: 0.4.0
 
-  '@aws-sdk/client-ses@3.1177.0':
+  '@aws-sdk/client-ses@3.1178.0':
     dependencies:
       '@aws-sdk/core': 3.981.2
       '@aws-sdk/credential-provider-node': 3.972.99
@@ -3496,7 +3496,7 @@ snapshots:
       '@smithy/types': 4.20.0
       tslib: 2.8.1
 
-  '@aws-sdk/client-sns@3.1177.0':
+  '@aws-sdk/client-sns@3.1178.0':
     dependencies:
       '@aws-sdk/core': 3.981.2
       '@aws-sdk/credential-provider-node': 3.972.99
