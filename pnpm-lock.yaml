@@ -270,8 +270,8 @@ importers:
         specifier: workspace:^
         version: link:../airhorn
       pingram:
-        specifier: ^1.0.45
-        version: 1.0.45
+        specifier: ^1.0.47
+        version: 1.0.47
 
   packages/twilio:
     dependencies:
@@ -2769,8 +2769,8 @@ packages:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
 
-  pingram@1.0.45:
-    resolution: {integrity: sha512-tZRoGWmeIujP3tLZmgHyWznuiHhY9R5em2HVGDZ2qQP3k5BNFkE5vNSNiXhCJHzf4c6gS39hh1RcO7m12qD4ag==}
+  pingram@1.0.47:
+    resolution: {integrity: sha512-ifoASOSTlF2kgz8UsRyWBvAdX1qmYdc39+kx24M6BkPbGAuymZRmTg6xPF9pe/K852eJVxCIJH0aSsVamFZIHw==}
 
   postcss@8.5.33:
     resolution: {integrity: sha512-RVHEU9/Pp1Fnjr/MpAJsZoADukCKhfIi15OunEYiGktIkYLkPVvC1sioWolGDS7XByMTx9m/IGbro0Js13zhnQ==}
@@ -6072,7 +6072,7 @@ snapshots:
 
   picomatch@4.0.7: {}
 
-  pingram@1.0.45:
+  pingram@1.0.47:
     dependencies:
       node-fetch: 2.7.0
     transitivePeerDependencies:
