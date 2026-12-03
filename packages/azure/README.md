@@ -140,9 +140,9 @@ const template = {
   }),
 };
 
-// Send using tag expression
+// platform and tags are required. The recipient does not select the platform.
 await airhorn.send(
-  'user:john-doe', // Tag expression
+  'device-1',
   template,
   data,
   AirhornSendType.MobilePush,
@@ -153,6 +153,8 @@ await airhorn.send(
   },
 );
 ```
+
+Set `platform` to `apple` or `android`. Set `tags` to the tag expression. Airhorn does not read the recipient to choose the platform. A send with no tags does not go to the hub.
 
 ### Custom Capabilities
 

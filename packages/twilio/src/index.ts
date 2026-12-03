@@ -11,6 +11,26 @@ import twilio from "twilio";
 // Use the default import, which always works for CommonJS.
 const { Twilio } = twilio;
 
+// @sendgrid/mail is CommonJS. Node exposes MailService on the default export.
+type SendGridResponse = [
+	{
+		statusCode: number;
+		headers: Record<string, string>;
+		body: unknown;
+	},
+];
+
+type SendGridClient = {
+	setApiKey(apiKey: string): void;
+	send(data: unknown): Promise<SendGridResponse>;
+};
+
+type SendGridModule = SendGridClient & {
+	MailService: new () => SendGridClient;
+};
+
+const sendGridModule = sgMail as unknown as SendGridModule;
+
 export type AirhornTwilioOptions = {
 	accountSid: string;
 	authToken: string;
@@ -32,7 +52,7 @@ export class AirhornTwilio implements AirhornProvider {
 	];
 
 	private twilioClient: twilio.Twilio;
-	private sendGridEnabled = false;
+	private sendGrid?: SendGridClient;
 
 	constructor(options: AirhornTwilioOptions) {
 		if (!options.accountSid || !options.authToken) {
@@ -45,10 +65,10 @@ export class AirhornTwilio implements AirhornProvider {
 			timeout: options.timeout,
 		});
 
-		// Configure SendGrid if API key is provided
+		// Each instance keeps its own SendGrid client and key.
 		if (options.sendGridApiKey) {
-			sgMail.setApiKey(options.sendGridApiKey);
-			this.sendGridEnabled = true;
+			this.sendGrid = new sendGridModule.MailService();
+			this.sendGrid.setApiKey(options.sendGridApiKey);
 		}
 	}
 
@@ -69,12 +89,12 @@ export class AirhornTwilio implements AirhornProvider {
 			}
 
 			if (message.type === AirhornSendType.Email) {
-				if (!this.sendGridEnabled) {
+				if (!this.sendGrid) {
 					throw new Error(
 						"SendGrid is not configured. Please provide sendGridApiKey in options",
 					);
 				}
-				return this.sendEmail(message, options);
+				return this.sendEmail(message, options, this.sendGrid);
 			}
 
 			throw new Error(
@@ -142,7 +162,8 @@ export class AirhornTwilio implements AirhornProvider {
 	private async sendEmail(
 		message: AirhornProviderMessage,
 		// biome-ignore lint/suspicious/noExplicitAny: expected
-		options?: any,
+		options: any,
+		sendGrid: SendGridClient,
 	): Promise<AirhornProviderSendResult> {
 		const result: AirhornProviderSendResult = {
 			success: false,
@@ -164,7 +185,7 @@ export class AirhornTwilio implements AirhornProvider {
 				...options,
 			};
 
-			const response = await sgMail.send(msg);
+			const response = await sendGrid.send(msg);
 
 			result.success = true;
 			result.response = {

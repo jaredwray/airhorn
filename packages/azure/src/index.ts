@@ -261,65 +261,38 @@ export class AirhornAzure implements AirhornProvider {
 				throw new Error("From identifier is required for mobile push messages");
 			}
 
-			// Determine platform and create appropriate notification
-			// biome-ignore lint/suspicious/noExplicitAny: notification type varies
-			let notification: any;
-			// biome-ignore lint/suspicious/noExplicitAny: flexible options type
-			const sendOptions: any = {
-				tagExpression: options?.tags,
-			};
-
-			if (options?.platform === "apple" || message.to.includes("apple")) {
-				// Apple Push Notification
-				const apnsPayload =
-					typeof message.content === "string"
-						? JSON.parse(message.content)
-						: message.content;
-				notification = createAppleNotification({
-					body: JSON.stringify(apnsPayload),
-					headers: options?.apnsHeaders,
-				});
-			} else if (
-				options?.platform === "android" ||
-				message.to.includes("android") ||
-				message.to.includes("fcm")
+			if (
+				!options ||
+				(options.platform !== "apple" && options.platform !== "android")
 			) {
-				// Android/FCM notification
-				const fcmPayload =
-					typeof message.content === "string"
-						? JSON.parse(message.content)
-						: message.content;
-				notification = createFcmLegacyNotification({
-					body: JSON.stringify(fcmPayload),
-				});
-			} else {
-				// Default to broadcast with tag expression
-				sendOptions.tagExpression = message.to; // Use 'to' as tag expression for targeted sends
-				const payload =
-					typeof message.content === "string"
-						? JSON.parse(message.content)
-						: message.content;
-
-				// Send to both platforms if not specified
-				if (payload.aps) {
-					notification = createAppleNotification({
-						body: JSON.stringify(payload),
-					});
-				} else if (payload.notification || payload.data) {
-					notification = createFcmLegacyNotification({
-						body: JSON.stringify(payload),
-					});
-				} else {
-					throw new Error("Invalid notification payload structure");
-				}
+				throw new Error(
+					"Mobile push requires options.platform to be apple or android",
+				);
 			}
 
-			// Send notification
+			const tags = options.tags;
+			if (typeof tags !== "string" || tags.trim() === "") {
+				throw new Error("Mobile push requires options.tags");
+			}
+
+			const payload =
+				typeof message.content === "string"
+					? JSON.parse(message.content)
+					: message.content;
+			const notification =
+				options.platform === "apple"
+					? createAppleNotification({
+							body: JSON.stringify(payload),
+							headers: options.apnsHeaders,
+						})
+					: createFcmLegacyNotification({
+							body: JSON.stringify(payload),
+						});
+
 			const notificationResult =
-				await this.notificationHubClient.sendNotification(
-					notification,
-					sendOptions,
-				);
+				await this.notificationHubClient.sendNotification(notification, {
+					tagExpression: tags,
+				});
 
 			result.success = notificationResult.state === "Enqueued";
 			result.response = {
