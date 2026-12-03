@@ -288,8 +288,8 @@ importers:
         specifier: ^1.16.3
         version: 1.16.3(debug@4.4.3(supports-color@10.2.2))
       twilio:
-        specifier: ^6.2.0
-        version: 6.2.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+        specifier: ^6.3.1
+        version: 6.3.1(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
 
 packages:
 
@@ -3224,8 +3224,8 @@ packages:
     engines: {node: '>=18.0.0'}
     hasBin: true
 
-  twilio@6.2.0:
-    resolution: {integrity: sha512-zuwVhRa8gGIvaTjXIkRNcf7cPPQCeghMukMcG9WnhWmm7SLnregVpdIoYOSrOvlqMUYf6xP9A2ivsJNf6URoSg==}
+  twilio@6.3.1:
+    resolution: {integrity: sha512-2LmXuZmgqgHUwK+CT6U2p6MAWxk+A8M9MVVv1ZcuOoapm51Go+1u/JNNd1mjOzKg8WRS9+NIDv2NWbLe0ENPUA==}
     engines: {node: '>=20.0.0'}
 
   type-fest@4.41.0:
@@ -6709,7 +6709,7 @@ snapshots:
     optionalDependencies:
       fsevents: 2.3.3
 
-  twilio@6.2.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2):
+  twilio@6.3.1(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2):
     dependencies:
       axios: 1.21.1(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       dayjs: 1.11.23
