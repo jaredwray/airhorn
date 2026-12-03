@@ -34,7 +34,7 @@
     "cacheable": "^2.5.0",
     "ecto": "^5.1.3",
     "hookified": "^3.2.0",
-    "writr": "^6.1.6"
+    "writr": "^6.2.0"
   },
   "files": [
     "dist",
