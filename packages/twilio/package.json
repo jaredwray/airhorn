@@ -43,7 +43,7 @@
   "dependencies": {
     "@sendgrid/mail": "^8.1.6",
     "axios": "^1.21.0",
-    "follow-redirects": "^1.16.2",
+    "follow-redirects": "^1.16.3",
     "twilio": "^6.2.0"
   },
   "peerDependencies": {
