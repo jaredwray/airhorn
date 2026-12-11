@@ -7,6 +7,7 @@ dangerouslyAllowAllBuilds: false
 blockExoticSubdeps: true
 overrides:
   "miniflare>ws": "^8.23.0"
+  "undici@7": "7.30.5"
 packages:
   - packages/*
 allowBuilds:
