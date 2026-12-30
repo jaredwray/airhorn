@@ -172,7 +172,9 @@ export type AirhornOptions = {
 	 */
 	sendStrategy?: AirhornSendStrategy;
 	/**
-	 * Whether to throw an error if sending fails. By default we use emitting for errors.
+	 * Whether to throw the errors that Airhorn finds: no provider for the type, a template error, or a hook error.
+	 * A provider failure does not throw. Read `success` and `errors` on the result.
+	 * By default we use emitting for errors.
 	 * Delegates to hookified's `throwOnEmitError` and `throwOnHookError`.
 	 * @default false
 	 */
@@ -284,7 +286,9 @@ export type AirhornSendOptions = {
 	 */
 	sendStrategy?: AirhornSendStrategy;
 	/**
-	 * Whether to throw an error if sending fails. By default we use emitting for errors. This will override the instance throwOnErrors setting.
+	 * Whether to throw the errors that Airhorn finds: no provider for the type, a template error, or a hook error.
+	 * A provider failure does not throw. Read `success` and `errors` on the result.
+	 * This will override the instance throwOnErrors setting.
 	 * @default false
 	 */
 	throwOnErrors?: boolean;
@@ -481,7 +485,9 @@ Gets/sets the send strategy (`RoundRobin`, `FailOver`, or `All`).
 
 ### `.throwOnErrors`
 
-Gets/sets the throw on errors flag. Delegates to hookified's `throwOnEmitError` and `throwOnHookError`.
+Gets/sets the throw on errors flag. Delegates to hookified's `throwOnEmitError` and `throwOnHookError`. To override it for one send, set `throwOnErrors` in the send options.
+
+When the flag is `true`, Airhorn throws the errors that it finds: no provider for the type, a template error, or a hook error. A provider failure does not throw. Read `success` and `errors` on the result.
 
 ### `.statistics`
 

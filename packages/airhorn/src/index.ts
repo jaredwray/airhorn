@@ -109,7 +109,9 @@ export type AirhornSendOptions = {
 	 */
 	sendStrategy?: AirhornSendStrategy;
 	/**
-	 * Whether to throw an error if sending fails. By default we use emitting for errors. This will override the instance throwOnErrors setting.
+	 * Whether to throw the errors that Airhorn finds: no provider for the type, a template error, or a hook error.
+	 * A provider failure does not throw. Read `success` and `errors` on the result.
+	 * This will override the instance throwOnErrors setting.
 	 * @default false
 	 */
 	throwOnErrors?: boolean;
@@ -137,14 +139,15 @@ function resolveRetries(retries?: number): number {
 
 /**
  * Remove Airhorn options before the provider call.
- * Airhorn puts `from` on the message and uses `retries` for the retry count.
+ * Airhorn puts `from` on the message. Airhorn uses the other removed options itself.
  */
 function providerSendOptions(options?: AirhornSendOptions) {
 	if (options === undefined) {
 		return undefined;
 	}
 
-	const { from, retries, ...providerOptions } = options;
+	const { from, retries, sendStrategy, throwOnErrors, ...providerOptions } =
+		options;
 	return providerOptions;
 }
 
@@ -174,7 +177,9 @@ export type AirhornOptions = {
 	 */
 	sendStrategy?: AirhornSendStrategy;
 	/**
-	 * Whether to throw an error if sending fails. By default we use emitting for errors
+	 * Whether to throw the errors that Airhorn finds: no provider for the type, a template error, or a hook error.
+	 * A provider failure does not throw. Read `success` and `errors` on the result.
+	 * By default we use emitting for errors.
 	 * @default false
 	 */
 	throwOnErrors?: boolean;
@@ -436,6 +441,10 @@ export class Airhorn extends Hookified {
 							options,
 							result,
 						);
+						if (!providerResult.success) {
+							this.addProviderErrors(provider, providerResult, result);
+						}
+
 						return { provider, result: providerResult };
 					} catch (error) {
 						const err =
@@ -504,19 +513,7 @@ export class Airhorn extends Hookified {
 							break;
 						}
 
-						if (providerResult.errors && providerResult.errors.length > 0) {
-							result.errors.push(
-								...providerResult.errors.map((error) => ({
-									provider,
-									error,
-								})),
-							);
-						} else {
-							result.errors.push({
-								provider,
-								error: new Error(`Provider ${provider.name} failed to send`),
-							});
-						}
+						this.addProviderErrors(provider, providerResult, result);
 					} catch (error) {
 						const err =
 							error instanceof Error ? error : new Error(String(error));
@@ -577,6 +574,9 @@ export class Airhorn extends Hookified {
 						result.success = providerResult.success;
 						result.response = providerResult;
 						result.providers = [provider];
+						if (!providerResult.success) {
+							this.addProviderErrors(provider, providerResult, result);
+						}
 					} catch (error) {
 						const err =
 							error instanceof Error ? error : new Error(String(error));
@@ -725,6 +725,7 @@ export class Airhorn extends Hookified {
 		) => Promise<void>,
 	): Promise<AirhornSendResult> {
 		const startTime = Date.now();
+		const emitter = this.withThrowOnErrors(options?.throwOnErrors);
 
 		try {
 			const providers = this.getProvidersByType(type);
@@ -742,21 +743,21 @@ export class Airhorn extends Hookified {
 			);
 			result.message = message;
 
-			await this.hook(AirhornHook.BeforeSend, { message, options });
+			await emitter.hook(AirhornHook.BeforeSend, { message, options });
 
 			await strategyFn(providers, message);
 
 			if (result.success) {
-				this.emit(AirhornEvent.SendSuccess, result);
+				emitter.emit(AirhornEvent.SendSuccess, result);
 			} else {
-				this.emit(AirhornEvent.SendFailure, result);
+				emitter.emit(AirhornEvent.SendFailure, result);
 			}
 
-			await this.hook(AirhornHook.AfterSend, { result });
+			await emitter.hook(AirhornHook.AfterSend, { result });
 		} catch (error) {
 			const err = error instanceof Error ? error : new Error(String(error));
 			result.errors.push({ error: err });
-			this.emit(AirhornEvent.Error, err);
+			emitter.emit(AirhornEvent.Error, err);
 		}
 
 		result.executionTime = Date.now() - startTime;
@@ -776,10 +777,45 @@ export class Airhorn extends Hookified {
 	}
 
 	/**
+	 * Get the object that emits events and runs hooks for one send.
+	 * The object inherits from this instance, so it uses the same listeners and hooks.
+	 * Its throwOnErrors value does not change this instance or a different send.
+	 * @param {boolean | undefined} throwOnErrors - The value for this send.
+	 * @returns {Airhorn} - This instance when there is no value for this send.
+	 */
+	private withThrowOnErrors(throwOnErrors?: boolean): Airhorn {
+		if (throwOnErrors === undefined) {
+			return this;
+		}
+
+		const emitter: Airhorn = Object.create(this);
+		emitter.throwOnErrors = throwOnErrors;
+		return emitter;
+	}
+
+	/**
+	 * Add the errors from a failed provider result to the send result.
+	 * If the provider gives no errors, Airhorn adds an error that names the provider.
+	 * @param {AirhornProvider} provider - The provider that failed.
+	 * @param {AirhornProviderSendResult} providerResult - The result from the provider.
+	 * @param {AirhornSendResult} result - The send result to change.
+	 */
+	private addProviderErrors(
+		provider: AirhornProvider,
+		providerResult: AirhornProviderSendResult,
+		result: AirhornSendResult,
+	): void {
+		const errors = providerResult.errors?.length
+			? providerResult.errors
+			: [new Error(`Provider ${provider.name} failed to send`)];
+		result.errors.push(...errors.map((error) => ({ provider, error })));
+	}
+
+	/**
 	 * Send a message with one provider.
 	 * Airhorn tries again after a failure, up to `options.retries` extra attempts.
 	 * When `retries` is a function, Airhorn calls it on the first failure.
-	 * Airhorn removes `from` and `retries` before the provider call.
+	 * Airhorn removes its own options before the provider call.
 	 * @param {AirhornProvider} provider - The provider to send with.
 	 * @param {AirhornProviderMessage} message - The message to send.
 	 * @param {AirhornSendOptions} options - The send options.
