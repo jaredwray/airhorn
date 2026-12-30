@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
 	Airhorn,
 	AirhornEvent,
+	AirhornHook,
+	type AirhornSendOptions,
 	AirhornSendStrategy,
 	AirhornSendType,
 } from "../src/index.js";
@@ -618,7 +620,7 @@ describe("Airhorn from precedence", () => {
 });
 
 describe("Airhorn provider options forwarding", () => {
-	test("should not forward the from or retries options to providers", async () => {
+	test("should forward only the options that Airhorn does not use", async () => {
 		const receivedOptions: any[] = [];
 		const mockProvider = {
 			name: "mock",
@@ -643,13 +645,21 @@ describe("Airhorn provider options forwarding", () => {
 			template,
 			{},
 			AirhornSendType.SMS,
-			{ from: "+12223334444", throwOnErrors: false, retries: 2 },
+			{
+				from: "+12223334444",
+				retries: 2,
+				sendStrategy: AirhornSendStrategy.RoundRobin,
+				throwOnErrors: false,
+				statusCallback: "https://example.com/status",
+			} as AirhornSendOptions,
 		);
 
 		expect(result.success).toBe(true);
 		expect(result.message?.from).toBe("+12223334444");
 		expect(receivedOptions).toHaveLength(1);
-		expect(receivedOptions[0]).toEqual({ throwOnErrors: false });
+		expect(receivedOptions[0]).toEqual({
+			statusCallback: "https://example.com/status",
+		});
 	});
 });
 
@@ -1055,5 +1065,165 @@ describe("Airhorn send retries", () => {
 		);
 		expect(result.success).toBe(false);
 		expect(result.retries).toBe(0);
+	});
+});
+
+describe("Airhorn provider failure errors", () => {
+	const template: AirhornTemplate = { content: "Hello" };
+
+	test.each(Object.values(AirhornSendStrategy))(
+		"should report each failure that a provider returns with %s",
+		async (sendStrategy) => {
+			const errors = [new Error("rejected"), new Error("quota exceeded")];
+			const provider = {
+				name: "mock",
+				capabilities: [AirhornSendType.SMS],
+				send: async () => ({ success: false, response: null, errors }),
+			};
+			const airhorn = new Airhorn({
+				providers: [provider],
+				useWebhookProvider: false,
+			});
+
+			const result = await airhorn.sendSMS(
+				"+1",
+				template,
+				{},
+				{ sendStrategy },
+			);
+
+			expect(result.success).toBe(false);
+			expect(result.errors).toEqual(
+				errors.map((error) => ({ provider, error })),
+			);
+		},
+	);
+
+	// The webhook provider returns no errors for an HTTP error status.
+	test.each(Object.values(AirhornSendStrategy))(
+		"should report a failure that has no errors with %s",
+		async (sendStrategy) => {
+			global.fetch = vi
+				.fn()
+				.mockResolvedValue(new Response("{}", { status: 500 }));
+			const airhorn = new Airhorn();
+
+			const result = await airhorn.sendWebhook(
+				"https://example.com",
+				template,
+				{},
+				{ sendStrategy },
+			);
+
+			expect(result.success).toBe(false);
+			expect(result.errors).toEqual([
+				{
+					provider: airhorn.providers[0],
+					error: new Error("Provider AirhornWebhookProvider failed to send"),
+				},
+			]);
+		},
+	);
+});
+
+describe("Airhorn throwOnErrors for one send", () => {
+	const template: AirhornTemplate = { content: "Hello" };
+
+	function createAirhorn(throwOnErrors: boolean, success = true) {
+		const provider = {
+			name: "mock",
+			capabilities: [AirhornSendType.SMS],
+			send: vi.fn().mockResolvedValue({
+				success,
+				response: null,
+				errors: success ? [] : [new Error("rejected")],
+			}),
+		};
+		const airhorn = new Airhorn({
+			providers: [provider],
+			throwOnErrors,
+			useWebhookProvider: false,
+		});
+		return { airhorn, provider };
+	}
+
+	test("should throw when the instance does not throw", async () => {
+		const { airhorn } = createAirhorn(false);
+		const onError = vi.fn();
+		airhorn.on(AirhornEvent.Error, onError);
+
+		await expect(
+			airhorn.sendEmail("a@example.com", template, {}, { throwOnErrors: true }),
+		).rejects.toThrow("No providers available for type: email");
+		expect(onError).toHaveBeenCalledTimes(1);
+	});
+
+	test("should return the error when the instance throws", async () => {
+		const { airhorn } = createAirhorn(true);
+		const onError = vi.fn();
+		airhorn.on(AirhornEvent.Error, onError);
+
+		const result = await airhorn.sendEmail(
+			"a@example.com",
+			template,
+			{},
+			{ throwOnErrors: false },
+		);
+
+		expect(result.success).toBe(false);
+		expect(result.errors[0].error.message).toBe(
+			"No providers available for type: email",
+		);
+		expect(onError).toHaveBeenCalledTimes(1);
+	});
+
+	test("should apply to hook errors", async () => {
+		const failHook = () => {
+			throw new Error("hook failed");
+		};
+
+		const quiet = createAirhorn(false);
+		quiet.airhorn.onHook(AirhornHook.BeforeSend, failHook);
+		await expect(
+			quiet.airhorn.sendSMS("+1", template, {}, { throwOnErrors: true }),
+		).rejects.toThrow("hook failed");
+		expect(quiet.provider.send).not.toHaveBeenCalled();
+
+		const strict = createAirhorn(true);
+		strict.airhorn.onHook(AirhornHook.BeforeSend, failHook);
+		const result = await strict.airhorn.sendSMS(
+			"+1",
+			template,
+			{},
+			{ throwOnErrors: false },
+		);
+		expect(result.success).toBe(true);
+	});
+
+	test("should not change a different send that runs at the same time", async () => {
+		const { airhorn } = createAirhorn(false);
+
+		const [strict, quiet] = await Promise.allSettled([
+			airhorn.sendEmail("a@example.com", template, {}, { throwOnErrors: true }),
+			airhorn.sendEmail("b@example.com", template, {}),
+		]);
+
+		expect(strict.status).toBe("rejected");
+		expect(quiet.status).toBe("fulfilled");
+		expect(airhorn.throwOnErrors).toBe(false);
+	});
+
+	test("should return the result when a provider fails", async () => {
+		const { airhorn } = createAirhorn(false, false);
+
+		const result = await airhorn.sendSMS(
+			"+1",
+			template,
+			{},
+			{ throwOnErrors: true },
+		);
+
+		expect(result.success).toBe(false);
+		expect(result.errors[0].error.message).toBe("rejected");
 	});
 });
