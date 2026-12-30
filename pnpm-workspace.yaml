@@ -8,6 +8,7 @@ blockExoticSubdeps: true
 overrides:
   "miniflare>ws": "^8.23.0"
   "undici@7": "7.30.5"
+  inline-style-parser: "0.2.11"
 packages:
   - packages/*
 allowBuilds:
