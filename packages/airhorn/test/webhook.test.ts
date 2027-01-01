@@ -216,6 +216,35 @@ describe("AirhornWebhookProvider", () => {
 	});
 
 	describe("limits", () => {
+		const invalidLimits = [0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY];
+
+		test.each([...invalidLimits, 2_147_483_648])(
+			"should reject %s as the time limit",
+			(timeout) => {
+				expect(() => new AirhornWebhookProvider({ timeout })).toThrow(
+					RangeError,
+				);
+			},
+		);
+
+		test.each(invalidLimits)(
+			"should reject %s as the maximum number of response bytes",
+			(maxResponseBytes) => {
+				expect(() => new AirhornWebhookProvider({ maxResponseBytes })).toThrow(
+					RangeError,
+				);
+			},
+		);
+
+		test("should accept the smallest and the largest limits", () => {
+			expect(
+				() => new AirhornWebhookProvider({ timeout: 1, maxResponseBytes: 1 }),
+			).not.toThrow();
+			expect(
+				() => new AirhornWebhookProvider({ timeout: 2_147_483_647 }),
+			).not.toThrow();
+		});
+
 		test("should fail when there is no response in the time limit", async () => {
 			respond = () => {};
 			const provider = new AirhornWebhookProvider({

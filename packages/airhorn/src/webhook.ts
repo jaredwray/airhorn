@@ -15,12 +15,14 @@ export type AirhornWebhookOptions = {
 	allowPrivateNetwork?: boolean;
 	/**
 	 * The time limit in milliseconds for the full request.
+	 * The value must be a whole number from 1 to 2147483647.
 	 * @default 30000
 	 */
 	timeout?: number;
 	/**
 	 * The maximum number of bytes to read from the response body.
 	 * For a larger body, `data` on the response is an empty object.
+	 * The value must be a whole number that is 1 or more.
 	 * @default 1048576
 	 */
 	maxResponseBytes?: number;
@@ -37,6 +39,20 @@ export class AirhornWebhookProvider implements AirhornProvider {
 			timeout: options?.timeout ?? 30_000,
 			maxResponseBytes: options?.maxResponseBytes ?? 1_048_576,
 		};
+		const { timeout, maxResponseBytes } = this._options;
+		// A Node.js timer with a larger delay stops after 1 ms.
+		if (!Number.isInteger(timeout) || timeout < 1 || timeout > 2_147_483_647) {
+			throw new RangeError(
+				"timeout must be a whole number from 1 to 2147483647",
+			);
+		}
+
+		if (!Number.isInteger(maxResponseBytes) || maxResponseBytes < 1) {
+			throw new RangeError(
+				"maxResponseBytes must be a whole number that is 1 or more",
+			);
+		}
+
 		this._name = "AirhornWebhookProvider";
 		this._capabilities = [AirhornSendType.Webhook];
 	}
