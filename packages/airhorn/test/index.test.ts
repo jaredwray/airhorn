@@ -29,14 +29,16 @@ describe("Airhorn", () => {
 	});
 
 	test("should keep the default cache limits when the cache is true", () => {
-		const defaultCache = new Airhorn().cache;
-		const cache = new Airhorn({ cache: true }).cache;
+		const limits = (cache?: Cacheable) => ({
+			ttl: cache?.ttl,
+			// Keyv holds the memory store. The memory store has the size limit.
+			lruSize: cache?.primary.store.store.lruSize,
+		});
+		const defaultLimits = limits(new Airhorn().cache);
 
-		expect(defaultCache?.ttl).toBeDefined();
-		expect(cache?.ttl).toBe(defaultCache?.ttl);
-		expect(cache?.primary.store.lruSize).toBe(
-			defaultCache?.primary.store.lruSize,
-		);
+		expect(defaultLimits.ttl).toBeDefined();
+		expect(defaultLimits.lruSize).toBeGreaterThan(0);
+		expect(limits(new Airhorn({ cache: true }).cache)).toEqual(defaultLimits);
 	});
 
 	test("should be able to enable statistics from options", () => {
