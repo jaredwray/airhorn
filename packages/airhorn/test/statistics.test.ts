@@ -400,6 +400,7 @@ describe("AirhornStatistics", () => {
 
 	test("should have a limit by default", () => {
 		const stats = new AirhornStatistics({ enabled: true });
+		expect(stats.maxEntries).toBe(1000);
 		for (let duration = 0; duration <= stats.maxEntries; duration++) {
 			stats.submit({
 				to: "user@example.com",
