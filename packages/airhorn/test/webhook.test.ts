@@ -3,7 +3,7 @@ import http, {
 	type RequestListener,
 	type ServerResponse,
 } from "node:http";
-import type { AddressInfo } from "node:net";
+import net, { type AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { Airhorn, AirhornSendType } from "../src/index.js";
 import type { AirhornProviderMessage } from "../src/provider.js";
@@ -188,6 +188,35 @@ describe("AirhornWebhookProvider", () => {
 			expect(result.success).toBe(false);
 			expect(result.errors[0].message).toBe(
 				"Webhook request failed: No response in 100 ms",
+			);
+		});
+
+		test("should fail when the receiver changes the protocol", async () => {
+			const receiver = net.createServer((socket) => {
+				socket.on("error", () => {});
+				socket.once("data", () => {
+					socket.write(
+						"HTTP/1.1 101 Switching Protocols\r\nUpgrade: x\r\nConnection: Upgrade\r\n\r\n",
+					);
+				});
+			});
+			await new Promise<void>((resolve) => {
+				receiver.listen(0, "127.0.0.1", resolve);
+			});
+			const { port: receiverPort } = receiver.address() as AddressInfo;
+			const provider = new AirhornWebhookProvider({
+				allowPrivateNetwork: true,
+				timeout: 100,
+			});
+
+			const result = await provider.send(
+				createMessage(`http://127.0.0.1:${receiverPort}/webhook`),
+			);
+			receiver.close();
+
+			expect(result.success).toBe(false);
+			expect(result.errors[0].message).toBe(
+				"Webhook request failed: The connection closed with no response",
 			);
 		});
 

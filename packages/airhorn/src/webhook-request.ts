@@ -68,6 +68,10 @@ export async function postWebhook(
 						: error,
 				);
 			})
+			// A 101 response closes the request with no response event and no error event.
+			.on("close", () => {
+				reject(new Error("The connection closed with no response"));
+			})
 			.end(request.body);
 	});
 
