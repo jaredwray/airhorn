@@ -167,6 +167,10 @@ export type AirhornOptions = {
 	 */
 	useWebhookProvider?: boolean;
 	/**
+	 * The options for the built-in webhook provider.
+	 */
+	webhook?: AirhornWebhookOptions;
+	/**
 	 * The send strategy to use when sending messages.
 	 * @default AirhornSendStrategy.RoundRobin
 	 */
@@ -593,6 +597,28 @@ The webhook payload posted to the URL includes the rendered `content`, the `from
 
 Airhorn does not follow a redirect. A 3xx response is a failed send.
 
+## Webhook Options
+
+Use the `webhook` option to change the limits of the built-in webhook provider:
+
+```typescript
+const airhorn = new Airhorn({
+	webhook: {
+		allowPrivateNetwork: false,
+		timeout: 30000,
+		maxResponseBytes: 1048576,
+	},
+});
+```
+
+- `allowPrivateNetwork` (default `false`): Permits a webhook to a private address.
+- `timeout` (default `30000`): The time limit in milliseconds for the full request.
+- `maxResponseBytes` (default `1048576`): The maximum number of bytes to read from the response body. For a larger body, `response.data` is an empty object.
+
+By default, a webhook to a private address is a failed send. Examples are `localhost`, `10.0.0.1`, and the cloud metadata address `169.254.169.254`. Airhorn examines the address that the host name resolves to. Thus a public host name cannot point to a private service.
+
+Set `allowPrivateNetwork` to `true` to send to a service on your own network. Do not set it if a user can supply the webhook URL.
+
 # Statistics
 
 Airhorn provides built-in statistics to help you monitor the performance of your notifications. You can access the statistics instance through the `.statistics` property:
@@ -628,6 +654,14 @@ const airhorn = new Airhorn();
 
 airhorn.statistics.enable();
 ```
+
+The `executionTimes` list keeps the 1000 most recent sends. Each entry contains the recipient address. To change the limit, set `maxEntries`:
+
+```typescript
+airhorn.statistics.maxEntries = 100;
+```
+
+The totals, the average, and the slowest and fastest lists include all sends.
 
 To reset the statistics, you can call the `reset` method:
 

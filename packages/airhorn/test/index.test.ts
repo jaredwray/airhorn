@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Airhorn, AirhornSendStrategy, AirhornSendType } from "../src/index.js";
 import type { AirhornTemplate } from "../src/template.js";
 import { AirhornWebhookProvider } from "../src/webhook.js";
+import { postWebhook } from "../src/webhook-request.js";
+
+vi.mock("../src/webhook-request.js", () => ({ postWebhook: vi.fn() }));
+const mockPostWebhook = vi.mocked(postWebhook);
 
 describe("Airhorn", () => {
 	test("should be defined", () => {
@@ -122,11 +126,8 @@ describe("Airhorn", () => {
 });
 
 describe("AirhornSendOptions is optional", () => {
-	const mockFetch = vi.fn();
-
 	beforeEach(() => {
-		vi.clearAllMocks();
-		global.fetch = mockFetch;
+		mockPostWebhook.mockReset();
 	});
 
 	test("can call send without options parameter", async () => {
@@ -137,12 +138,11 @@ describe("AirhornSendOptions is optional", () => {
 		};
 
 		// Mock successful response
-		mockFetch.mockResolvedValueOnce({
-			ok: true,
+		mockPostWebhook.mockResolvedValueOnce({
 			status: 200,
 			statusText: "OK",
-			json: vi.fn().mockResolvedValue({ success: true }),
-			headers: new Headers(),
+			data: { success: true },
+			headers: {},
 		});
 
 		// Call without options - should work
@@ -153,7 +153,7 @@ describe("AirhornSendOptions is optional", () => {
 		);
 
 		expect(result).toBeDefined();
-		expect(mockFetch).toHaveBeenCalled();
+		expect(mockPostWebhook).toHaveBeenCalled();
 	});
 
 	test("can call sendEmail without options parameter", async () => {
@@ -214,12 +214,11 @@ describe("AirhornSendOptions is optional", () => {
 		};
 
 		// Mock successful response
-		mockFetch.mockResolvedValueOnce({
-			ok: true,
+		mockPostWebhook.mockResolvedValueOnce({
 			status: 200,
 			statusText: "OK",
-			json: vi.fn().mockResolvedValue({ success: true }),
-			headers: new Headers(),
+			data: { success: true },
+			headers: {},
 		});
 
 		// Call WITH options - should also work
@@ -231,7 +230,7 @@ describe("AirhornSendOptions is optional", () => {
 		);
 
 		expect(result).toBeDefined();
-		expect(mockFetch).toHaveBeenCalled();
+		expect(mockPostWebhook).toHaveBeenCalled();
 	});
 
 	// Coverage tests for error handling in different strategies

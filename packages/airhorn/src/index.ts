@@ -10,7 +10,10 @@ import type {
 } from "./provider.js";
 import { AirhornStatistics } from "./statistics.js";
 import type { AirhornTemplate } from "./template.js";
-import { AirhornWebhookProvider } from "./webhook.js";
+import {
+	type AirhornWebhookOptions,
+	AirhornWebhookProvider,
+} from "./webhook.js";
 
 export enum AirhornSendStrategy {
 	All = "All",
@@ -172,6 +175,10 @@ export type AirhornOptions = {
 	 */
 	useWebhookProvider?: boolean;
 	/**
+	 * The options for the built-in webhook provider.
+	 */
+	webhook?: AirhornWebhookOptions;
+	/**
 	 * The send strategy to use when sending messages.
 	 * @default AirhornSendStrategy.RoundRobin
 	 */
@@ -209,7 +216,7 @@ export class Airhorn extends Hookified {
 
 		// Add default webhook provider unless explicitly disabled
 		if (options?.useWebhookProvider !== false) {
-			this._providers.push(new AirhornWebhookProvider());
+			this._providers.push(new AirhornWebhookProvider(options?.webhook));
 		}
 
 		if (options?.providers !== undefined) {
@@ -868,4 +875,5 @@ export type {
 	AirhornProvider,
 	AirhornProviderMessage,
 	AirhornProviderSendResult,
+	AirhornWebhookOptions,
 };

@@ -10,15 +10,17 @@ import {
 } from "../src/index.js";
 import type { AirhornTemplate } from "../src/template.js";
 import { AirhornWebhookProvider } from "../src/webhook.js";
+import { postWebhook } from "../src/webhook-request.js";
+
+vi.mock("../src/webhook-request.js", () => ({ postWebhook: vi.fn() }));
+const mockPostWebhook = vi.mocked(postWebhook);
 
 describe("Airhorn send function", () => {
 	let airhorn: Airhorn;
-	const mockFetch = vi.fn();
 
 	beforeEach(() => {
 		airhorn = new Airhorn();
-		vi.clearAllMocks();
-		global.fetch = mockFetch;
+		mockPostWebhook.mockReset();
 	});
 
 	test("should send webhook using provider from _providers", async () => {
@@ -26,13 +28,12 @@ describe("Airhorn send function", () => {
 
 		// Mock successful webhook response
 		const mockResponse = {
-			ok: true,
 			status: 200,
 			statusText: "OK",
-			json: vi.fn().mockResolvedValue({ success: true }),
-			headers: new Headers({ "content-type": "application/json" }),
+			data: { success: true },
+			headers: { "content-type": "application/json" },
 		};
-		mockFetch.mockResolvedValueOnce(mockResponse);
+		mockPostWebhook.mockResolvedValueOnce(mockResponse);
 
 		// Create template
 		const template: AirhornTemplate = {
@@ -56,11 +57,10 @@ describe("Airhorn send function", () => {
 		expect(result.providers).toHaveLength(1);
 		expect(result.providers[0]).toBeInstanceOf(AirhornWebhookProvider);
 
-		// Verify fetch was called
-		expect(mockFetch).toHaveBeenCalledWith(
+		// Verify the webhook request
+		expect(mockPostWebhook).toHaveBeenCalledWith(
 			webhookUrl,
 			expect.objectContaining({
-				method: "POST",
 				headers: expect.objectContaining({
 					"Content-Type": "application/json",
 				}),
@@ -98,13 +98,12 @@ describe("Airhorn send function", () => {
 
 		// Mock successful responses for both
 		const mockResponse = {
-			ok: true,
 			status: 200,
 			statusText: "OK",
-			json: vi.fn().mockResolvedValue({ success: true }),
-			headers: new Headers(),
+			data: { success: true },
+			headers: {},
 		};
-		mockFetch.mockResolvedValue(mockResponse);
+		mockPostWebhook.mockResolvedValue(mockResponse);
 
 		const template: AirhornTemplate = {
 			from: "test@example.com",
@@ -124,7 +123,7 @@ describe("Airhorn send function", () => {
 		expect(result.success).toBe(true);
 		expect(result.providers).toHaveLength(2);
 		// Both providers should have been called
-		expect(mockFetch).toHaveBeenCalledTimes(2);
+		expect(mockPostWebhook).toHaveBeenCalledTimes(2);
 	});
 
 	test("should use RoundRobin send strategy", async () => {
@@ -136,13 +135,12 @@ describe("Airhorn send function", () => {
 
 		// Mock successful response
 		const mockResponse = {
-			ok: true,
 			status: 200,
 			statusText: "OK",
-			json: vi.fn().mockResolvedValue({ success: true }),
-			headers: new Headers(),
+			data: { success: true },
+			headers: {},
 		};
-		mockFetch.mockResolvedValue(mockResponse);
+		mockPostWebhook.mockResolvedValue(mockResponse);
 
 		const template: AirhornTemplate = {
 			from: "test@example.com",
@@ -177,7 +175,7 @@ describe("Airhorn send function", () => {
 		expect(result3.providers).toHaveLength(1);
 
 		// Should have been called 3 times total
-		expect(mockFetch).toHaveBeenCalledTimes(3);
+		expect(mockPostWebhook).toHaveBeenCalledTimes(3);
 	});
 
 	test("should use FailOver send strategy", async () => {
@@ -188,14 +186,13 @@ describe("Airhorn send function", () => {
 		airhorn.sendStrategy = AirhornSendStrategy.FailOver;
 
 		// First call fails, second succeeds
-		mockFetch
+		mockPostWebhook
 			.mockRejectedValueOnce(new Error("Network error"))
 			.mockResolvedValueOnce({
-				ok: true,
 				status: 200,
 				statusText: "OK",
-				json: vi.fn().mockResolvedValue({ success: true }),
-				headers: new Headers(),
+				data: { success: true },
+				headers: {},
 			});
 
 		const template: AirhornTemplate = {
@@ -216,7 +213,7 @@ describe("Airhorn send function", () => {
 		expect(result.errors).toHaveLength(1);
 		expect(result.errors[0].error.message).toContain("Network error");
 		// Should have tried both providers
-		expect(mockFetch).toHaveBeenCalledTimes(2);
+		expect(mockPostWebhook).toHaveBeenCalledTimes(2);
 	});
 
 	test("should update statistics when enabled", async () => {
@@ -224,13 +221,12 @@ describe("Airhorn send function", () => {
 
 		// Mock successful response
 		const mockResponse = {
-			ok: true,
 			status: 200,
 			statusText: "OK",
-			json: vi.fn().mockResolvedValue({ success: true }),
-			headers: new Headers(),
+			data: { success: true },
+			headers: {},
 		};
-		mockFetch.mockResolvedValueOnce(mockResponse);
+		mockPostWebhook.mockResolvedValueOnce(mockResponse);
 
 		const template: AirhornTemplate = {
 			from: "test@example.com",
@@ -260,7 +256,7 @@ describe("Airhorn send function", () => {
 		expect(airhorn.statistics.totalExecutionTime).toBe(result1.executionTime);
 
 		// Send failed message
-		mockFetch.mockRejectedValueOnce(new Error("Network error"));
+		mockPostWebhook.mockRejectedValueOnce(new Error("Network error"));
 		airhorn.providers = [new AirhornWebhookProvider()]; // Reset providers
 
 		const result2 = await airhorn.sendWebhook(
@@ -291,13 +287,12 @@ describe("Airhorn send function", () => {
 		airhorn.providers = [provider1, provider2];
 
 		const mockResponse = {
-			ok: true,
 			status: 200,
 			statusText: "OK",
-			json: vi.fn().mockResolvedValue({ success: true }),
-			headers: new Headers(),
+			data: { success: true },
+			headers: {},
 		};
-		mockFetch.mockResolvedValue(mockResponse);
+		mockPostWebhook.mockResolvedValue(mockResponse);
 
 		const template: AirhornTemplate = {
 			from: "test@example.com",
@@ -313,7 +308,7 @@ describe("Airhorn send function", () => {
 
 		expect(result.success).toBe(true);
 		expect(result.providers).toHaveLength(2);
-		expect(mockFetch).toHaveBeenCalledTimes(2);
+		expect(mockPostWebhook).toHaveBeenCalledTimes(2);
 	});
 
 	test("sendAll should handle all providers failing", async () => {
@@ -321,7 +316,7 @@ describe("Airhorn send function", () => {
 		const provider2 = new AirhornWebhookProvider();
 		airhorn.providers = [provider1, provider2];
 
-		mockFetch.mockRejectedValue(new Error("Network error"));
+		mockPostWebhook.mockRejectedValue(new Error("Network error"));
 
 		const template: AirhornTemplate = {
 			from: "test@example.com",
@@ -337,7 +332,7 @@ describe("Airhorn send function", () => {
 
 		expect(result.success).toBe(false);
 		expect(result.providers).toHaveLength(2);
-		expect(mockFetch).toHaveBeenCalledTimes(2);
+		expect(mockPostWebhook).toHaveBeenCalledTimes(2);
 	});
 
 	test("sendFailOver should try next provider on failure", async () => {
@@ -345,14 +340,13 @@ describe("Airhorn send function", () => {
 		const provider2 = new AirhornWebhookProvider();
 		airhorn.providers = [provider1, provider2];
 
-		mockFetch
+		mockPostWebhook
 			.mockRejectedValueOnce(new Error("Network error"))
 			.mockResolvedValueOnce({
-				ok: true,
 				status: 200,
 				statusText: "OK",
-				json: vi.fn().mockResolvedValue({ success: true }),
-				headers: new Headers(),
+				data: { success: true },
+				headers: {},
 			});
 
 		const template: AirhornTemplate = {
@@ -371,7 +365,7 @@ describe("Airhorn send function", () => {
 		expect(result.providers).toHaveLength(1);
 		expect(result.errors).toHaveLength(1);
 		expect(result.errors[0].error.message).toContain("Network error");
-		expect(mockFetch).toHaveBeenCalledTimes(2);
+		expect(mockPostWebhook).toHaveBeenCalledTimes(2);
 	});
 
 	test("sendRoundRobin should cycle through providers", async () => {
@@ -380,13 +374,12 @@ describe("Airhorn send function", () => {
 		airhorn.providers = [provider1, provider2];
 
 		const mockResponse = {
-			ok: true,
 			status: 200,
 			statusText: "OK",
-			json: vi.fn().mockResolvedValue({ success: true }),
-			headers: new Headers(),
+			data: { success: true },
+			headers: {},
 		};
-		mockFetch.mockResolvedValue(mockResponse);
+		mockPostWebhook.mockResolvedValue(mockResponse);
 
 		const template: AirhornTemplate = {
 			from: "test@example.com",
@@ -420,7 +413,7 @@ describe("Airhorn send function", () => {
 		expect(result3.success).toBe(true);
 		expect(result3.providers).toHaveLength(1);
 
-		expect(mockFetch).toHaveBeenCalledTimes(3);
+		expect(mockPostWebhook).toHaveBeenCalledTimes(3);
 	});
 
 	test("sendRoundRobin should cycle through the providers of each type separately", async () => {
@@ -519,13 +512,12 @@ describe("Airhorn send function", () => {
 
 		// Mock successful response
 		const mockResponse = {
-			ok: true,
 			status: 200,
 			statusText: "OK",
-			json: vi.fn().mockResolvedValue({ success: true }),
-			headers: new Headers(),
+			data: { success: true },
+			headers: {},
 		};
-		mockFetch.mockResolvedValueOnce(mockResponse);
+		mockPostWebhook.mockResolvedValueOnce(mockResponse);
 
 		const template: AirhornTemplate = {
 			from: "test@example.com",
@@ -540,7 +532,7 @@ describe("Airhorn send function", () => {
 		expect(sentEvents[0].success).toBe(true);
 
 		// Send failed message
-		mockFetch.mockRejectedValueOnce(new Error("Network error"));
+		mockPostWebhook.mockRejectedValueOnce(new Error("Network error"));
 		airhorn.providers = [new AirhornWebhookProvider()]; // Reset providers
 
 		await airhorn.sendWebhook("https://example.com", template, {});
@@ -553,12 +545,10 @@ describe("Airhorn send function", () => {
 
 describe("Airhorn from precedence", () => {
 	let airhorn: Airhorn;
-	const mockFetch = vi.fn();
 
 	beforeEach(() => {
 		airhorn = new Airhorn();
-		vi.clearAllMocks();
-		global.fetch = mockFetch;
+		mockPostWebhook.mockReset();
 	});
 
 	test("should generate a message without a from on the template", async () => {
@@ -612,13 +602,12 @@ describe("Airhorn from precedence", () => {
 
 	test("should send using options.from when the template has no from", async () => {
 		const mockResponse = {
-			ok: true,
 			status: 200,
 			statusText: "OK",
-			json: vi.fn().mockResolvedValue({ success: true }),
-			headers: new Headers(),
+			data: { success: true },
+			headers: {},
 		};
-		mockFetch.mockResolvedValueOnce(mockResponse);
+		mockPostWebhook.mockResolvedValueOnce(mockResponse);
 
 		const template: AirhornTemplate = {
 			content: "Hello <%= name %>!",
@@ -636,7 +625,7 @@ describe("Airhorn from precedence", () => {
 		expect(result.message?.from).toBe("options@example.com");
 		expect(result.message?.content).toBe("Hello John!");
 
-		const payload = JSON.parse(mockFetch.mock.calls[0][1].body);
+		const payload = JSON.parse(mockPostWebhook.mock.calls[0][1].body);
 		expect(payload.from).toBe("options@example.com");
 	});
 });
@@ -1125,9 +1114,12 @@ describe("Airhorn provider failure errors", () => {
 	test.each(Object.values(AirhornSendStrategy))(
 		"should report a failure that has no errors with %s",
 		async (sendStrategy) => {
-			global.fetch = vi
-				.fn()
-				.mockResolvedValue(new Response("{}", { status: 500 }));
+			mockPostWebhook.mockResolvedValue({
+				status: 500,
+				statusText: "Internal Server Error",
+				data: {},
+				headers: {},
+			});
 			const airhorn = new Airhorn();
 
 			const result = await airhorn.sendWebhook(
