@@ -320,6 +320,28 @@ describe("AirhornTwilio", () => {
 			},
 		);
 
+		it.each([
+			{ thrown: "boom", message: "boom" },
+			{ thrown: null, message: "null" },
+		])(
+			"should make an Error from the thrown value $thrown",
+			async ({ thrown, message }) => {
+				mockTwilioCreate.mockRejectedValueOnce(thrown);
+
+				const result = await provider.send({
+					to: "recipient",
+					from: "sender",
+					content: "Test",
+					type: AirhornSendType.SMS,
+				});
+
+				expect(result.success).toBe(false);
+				expect(result.errors[0]).toBeInstanceOf(Error);
+				expect(result.errors[0].message).toBe(message);
+				expect(result.response.error).toBe(message);
+			},
+		);
+
 		it("should keep the details of an API error", async () => {
 			const apiError = Object.assign(new Error("Invalid 'To' number"), {
 				status: 400,

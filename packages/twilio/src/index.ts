@@ -50,12 +50,12 @@ export type AirhornTwilioOptions = {
  * account credentials. An error without a request does not change.
  */
 function toSafeError(error: unknown): Error {
-	const source = error as Error & {
+	const source: Error & {
 		code?: string;
 		status?: number;
 		config?: unknown;
 		request?: unknown;
-	};
+	} = error instanceof Error ? error : new Error(String(error));
 	if (source.config === undefined && source.request === undefined) {
 		return source;
 	}
