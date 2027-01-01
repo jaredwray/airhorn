@@ -164,6 +164,19 @@ describe("AirhornWebhookProvider", () => {
 			expect(result.response).toEqual({ error: "socket hang up" });
 		});
 
+		test("should use one connection for two webhooks to one receiver", async () => {
+			let connections = 0;
+			server.on("connection", () => {
+				connections++;
+			});
+
+			await provider.send(createMessage());
+			await provider.send(createMessage());
+
+			expect(requests).toHaveLength(2);
+			expect(connections).toBe(1);
+		});
+
 		test("should use TLS for an https URL", async () => {
 			const result = await provider.send(
 				createMessage(webhookUrl.replace("http:", "https:")),
@@ -274,6 +287,22 @@ describe("AirhornWebhookProvider", () => {
 			expect(result.success).toBe(false);
 			expect(result.errors[0].message).toContain("is not a public address");
 			expect(requests).toHaveLength(0);
+		});
+
+		test("should not use a connection that permits a private address", async () => {
+			const url = `http://localhost:${port}/webhook`;
+			const permitted = await new AirhornWebhookProvider({
+				allowPrivateNetwork: true,
+			}).send(createMessage(url));
+			expect(permitted.success).toBe(true);
+
+			const result = await new AirhornWebhookProvider().send(
+				createMessage(url),
+			);
+
+			expect(result.success).toBe(false);
+			expect(result.errors[0].message).toContain("is not a public address");
+			expect(requests).toHaveLength(1);
 		});
 
 		test("should reject a protocol that is not HTTP", async () => {

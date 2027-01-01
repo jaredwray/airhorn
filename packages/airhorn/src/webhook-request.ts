@@ -23,6 +23,22 @@ export type WebhookResponse = {
 	headers: Record<string, string>;
 };
 
+// Node.js uses these settings for its global agent.
+const agentOptions = { keepAlive: true, timeout: 5000 };
+
+// Each socket of these agents connects to an address that publicLookup examined.
+const publicAgents = {
+	"http:": new http.Agent({ ...agentOptions, lookup: publicLookup }),
+	"https:": new https.Agent({ ...agentOptions, lookup: publicLookup }),
+};
+
+// A request with allowPrivateNetwork uses these agents. Thus a guarded request
+// cannot get a socket that publicLookup did not examine.
+const privateAgents = {
+	"http:": new http.Agent(agentOptions),
+	"https:": new https.Agent(agentOptions),
+};
+
 /**
  * Send a POST request to a webhook. This function does not follow a redirect.
  * @param {string} to - The webhook URL.
@@ -34,8 +50,9 @@ export async function postWebhook(
 	request: WebhookRequest,
 ): Promise<WebhookResponse> {
 	const url = new URL(to);
-	if (url.protocol !== "http:" && url.protocol !== "https:") {
-		throw new Error(`The protocol ${url.protocol} is not http: or https:`);
+	const { protocol } = url;
+	if (protocol !== "http:" && protocol !== "https:") {
+		throw new Error(`The protocol ${protocol} is not http: or https:`);
 	}
 
 	// Node.js does not call the lookup function for an IP address.
@@ -50,14 +67,13 @@ export async function postWebhook(
 
 	const signal = AbortSignal.timeout(request.timeout);
 	const response = await new Promise<IncomingMessage>((resolve, reject) => {
-		const client = url.protocol === "https:" ? https : http;
+		const client = protocol === "https:" ? https : http;
+		const agents = request.allowPrivateNetwork ? privateAgents : publicAgents;
 		client
 			.request(url, {
 				method: "POST",
 				headers: request.headers,
-				lookup: request.allowPrivateNetwork ? undefined : publicLookup,
-				// A shared agent can use a socket that publicLookup did not examine.
-				agent: false,
+				agent: agents[protocol],
 				signal,
 			})
 			.on("response", resolve)
