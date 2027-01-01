@@ -128,6 +128,8 @@ const provider = new AirhornTwilio({
 console.log(provider.capabilities); // ['sms', 'email']
 ```
 
+Without `sendGridApiKey`, the provider has only the `sms` capability.
+
 ## Configuration
 
 ### AirhornTwilioOptions
