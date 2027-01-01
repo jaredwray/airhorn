@@ -138,7 +138,9 @@ export class AirhornAws implements AirhornProvider {
 					...options,
 				});
 			} else {
-				// Regular SMS to phone number
+				// SNS reads the SMS settings only from MessageAttributes
+				const { smsType, maxPrice, MessageAttributes, ...snsOptions } =
+					options ?? {};
 				command = new PublishCommand({
 					PhoneNumber: message.to,
 					Message: message.content,
@@ -149,11 +151,17 @@ export class AirhornAws implements AirhornProvider {
 						},
 						"AWS.SNS.SMS.SMSType": {
 							DataType: "String",
-							StringValue: options?.smsType || "Transactional",
+							StringValue: smsType || "Transactional",
 						},
-						...options?.MessageAttributes,
+						...(maxPrice !== undefined && {
+							"AWS.SNS.SMS.MaxPrice": {
+								DataType: "Number",
+								StringValue: String(maxPrice),
+							},
+						}),
+						...MessageAttributes,
 					},
-					...options,
+					...snsOptions,
 				});
 			}
 

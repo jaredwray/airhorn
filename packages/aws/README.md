@@ -226,6 +226,8 @@ await awsProvider.send(message, {
 });
 ```
 
+For an SMS message, Airhorn puts `smsType` and `maxPrice` in `MessageAttributes`. You can also supply `MessageAttributes`. Airhorn adds your attributes to its own.
+
 ### Amazon SES Options
 
 ```typescript

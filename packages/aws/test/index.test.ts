@@ -110,32 +110,37 @@ describe("AirhornAws", () => {
 			expect(result.errors[0].message).toBe(errorMessage);
 		});
 
-		it("should pass custom SMS options", async () => {
-			mockSnsPublish.mockResolvedValueOnce({
-				MessageId: "msg-456",
-				$metadata: { httpStatusCode: 200 },
-			});
+		it("should put the SMS settings in MessageAttributes", async () => {
+			mockSnsPublish.mockResolvedValueOnce({ MessageId: "msg-456" });
+			const custom = { DataType: "String", StringValue: "custom" };
 
-			const customOptions = {
+			await provider.send(mockMessage, {
 				smsType: "Promotional",
 				maxPrice: "0.50",
-			};
+				MessageAttributes: { custom },
+				MessageGroupId: "group-1",
+			});
 
-			await provider.send(mockMessage, customOptions);
-
-			expect(mockSnsPublish).toHaveBeenCalledWith(
-				expect.objectContaining({
-					PhoneNumber: mockMessage.to,
-					Message: mockMessage.content,
-					MessageAttributes: expect.objectContaining({
-						"AWS.SNS.SMS.SMSType": {
-							DataType: "String",
-							StringValue: "Promotional",
-						},
-					}),
-					maxPrice: "0.50",
-				}),
-			);
+			expect(mockSnsPublish).toHaveBeenCalledWith({
+				PhoneNumber: mockMessage.to,
+				Message: mockMessage.content,
+				MessageAttributes: {
+					"AWS.SNS.SMS.SenderID": {
+						DataType: "String",
+						StringValue: mockMessage.from,
+					},
+					"AWS.SNS.SMS.SMSType": {
+						DataType: "String",
+						StringValue: "Promotional",
+					},
+					"AWS.SNS.SMS.MaxPrice": {
+						DataType: "Number",
+						StringValue: "0.50",
+					},
+					custom,
+				},
+				MessageGroupId: "group-1",
+			});
 		});
 	});
 
@@ -402,33 +407,6 @@ describe("AirhornAws", () => {
 	});
 
 	describe("Additional options", () => {
-		it("should pass additional options to SNS", async () => {
-			mockSnsPublish.mockResolvedValueOnce({
-				MessageId: "msg-custom",
-				$metadata: { httpStatusCode: 200 },
-			});
-
-			const message = {
-				to: "+0987654321",
-				from: "+1234567890",
-				content: "Test",
-				type: AirhornSendType.SMS,
-			};
-
-			const additionalOptions = {
-				smsType: "Promotional",
-				maxPrice: "1.00",
-			};
-
-			await provider.send(message, additionalOptions);
-
-			expect(mockSnsPublish).toHaveBeenCalledWith(
-				expect.objectContaining({
-					maxPrice: "1.00",
-				}),
-			);
-		});
-
 		it("should pass additional options to SES", async () => {
 			mockSesSend.mockResolvedValueOnce({
 				MessageId: "ses-custom",
