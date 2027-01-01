@@ -196,12 +196,11 @@ export class Airhorn extends Hookified {
 		// biome-ignore format: long format
 		super({ throwOnHookError: options?.throwOnErrors ?? false, throwOnEmptyListeners: false, throwOnEmitError: options?.throwOnErrors ?? false });
 
-		if (options?.cache !== undefined) {
-			if (options?.cache === false) {
-				this._ecto = new Ecto({ cache: false });
-			} else {
-				this._ecto.cache = new Cacheable(options?.cache as CacheableOptions);
-			}
+		// The initial Ecto instance has a cache with limits. Keep it when cache is true.
+		if (options?.cache === false) {
+			this._ecto = new Ecto({ cache: false });
+		} else if (typeof options?.cache === "object") {
+			this._ecto.cache = new Cacheable(options.cache);
 		}
 
 		if (options?.statistics !== undefined) {

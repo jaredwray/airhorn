@@ -24,6 +24,17 @@ describe("Airhorn", () => {
 		expect(airhorn.cache?.ttl).toBe(5);
 	});
 
+	test("should keep the default cache limits when the cache is true", () => {
+		const defaultCache = new Airhorn().cache;
+		const cache = new Airhorn({ cache: true }).cache;
+
+		expect(defaultCache?.ttl).toBeDefined();
+		expect(cache?.ttl).toBe(defaultCache?.ttl);
+		expect(cache?.primary.store.lruSize).toBe(
+			defaultCache?.primary.store.lruSize,
+		);
+	});
+
 	test("should be able to enable statistics from options", () => {
 		const airhorn = new Airhorn({ statistics: true });
 		expect(airhorn.statistics.enabled).toBe(true);
