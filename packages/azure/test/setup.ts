@@ -43,11 +43,11 @@ export const mockCreateAppleNotification = vi.fn(
 	},
 );
 
-export const mockCreateFcmLegacyNotification = vi.fn(
-	function createFcmLegacyNotification(options) {
+export const mockCreateFcmV1Notification = vi.fn(
+	function createFcmV1Notification(options) {
 		return {
 			...options,
-			platform: "fcm",
+			platform: "fcmv1",
 		};
 	},
 );
@@ -55,5 +55,5 @@ export const mockCreateFcmLegacyNotification = vi.fn(
 vi.mock("@azure/notification-hubs", () => ({
 	NotificationHubsClient: mockNotificationHubsClient,
 	createAppleNotification: mockCreateAppleNotification,
-	createFcmLegacyNotification: mockCreateFcmLegacyNotification,
+	createFcmV1Notification: mockCreateFcmV1Notification,
 }));

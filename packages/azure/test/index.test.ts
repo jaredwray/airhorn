@@ -55,6 +55,43 @@ describe("AirhornAzure", () => {
 			expect(provider.capabilities).toContain(AirhornSendType.Email);
 			expect(provider.capabilities).toContain(AirhornSendType.MobilePush);
 		});
+
+		it.each([
+			{
+				options: { connectionString: mockOptions.connectionString },
+				expected: [AirhornSendType.SMS, AirhornSendType.Email],
+			},
+			{
+				options: { smsConnectionString: mockOptions.connectionString },
+				expected: [AirhornSendType.SMS],
+			},
+			{
+				options: {
+					notificationHubConnectionString:
+						mockOptions.notificationHubConnectionString,
+					notificationHubName: mockOptions.notificationHubName,
+				},
+				expected: [AirhornSendType.MobilePush],
+			},
+			{ options: {}, expected: [] },
+		])(
+			"should have only the capabilities $expected that it can send",
+			({ options, expected }) => {
+				expect(new AirhornAzure(options).capabilities).toEqual(expected);
+			},
+		);
+
+		it("should reject a capability that has no connection string", () => {
+			expect(
+				() =>
+					new AirhornAzure({
+						connectionString: mockOptions.connectionString,
+						capabilities: [AirhornSendType.SMS, AirhornSendType.MobilePush],
+					}),
+			).toThrowError(
+				"AirhornAzure has no connection string for the capability: mobilepush",
+			);
+		});
 	});
 
 	describe("SMS sending", () => {
@@ -87,6 +124,24 @@ describe("AirhornAzure", () => {
 			expect(result.response).toHaveProperty("successful", 1);
 			expect(result.response).toHaveProperty("failed", 0);
 			expect(result.errors).toHaveLength(0);
+		});
+
+		it("should pass the SMS options as the second argument", async () => {
+			mockSmsSend.mockResolvedValueOnce([
+				{ to: mockMessage.to, successful: true },
+			]);
+			const options = { enableDeliveryReport: true, tag: "custom-tag" };
+
+			await provider.send(mockMessage, options);
+
+			expect(mockSmsSend).toHaveBeenCalledWith(
+				{
+					from: mockMessage.from,
+					to: [mockMessage.to],
+					message: mockMessage.content,
+				},
+				options,
+			);
 		});
 
 		it("should require from phone number in message", async () => {
@@ -319,10 +374,7 @@ describe("AirhornAzure", () => {
 				to: "apple-device-tag",
 				from: "MyApp",
 				content: JSON.stringify({
-					notification: {
-						title: "Test",
-						body: "Test notification",
-					},
+					message: { notification: { title: "Test" } },
 				}),
 				type: AirhornSendType.MobilePush,
 			};
@@ -334,7 +386,8 @@ describe("AirhornAzure", () => {
 
 			expect(mockNotificationSend).toHaveBeenCalledWith(
 				expect.objectContaining({
-					platform: "fcm",
+					platform: "fcmv1",
+					body: androidMessage.content,
 				}),
 				{ tagExpression: "user:device-2" },
 			);
@@ -456,7 +509,7 @@ describe("AirhornAzure", () => {
 			expect(mockNotificationSend).toHaveBeenCalled();
 		});
 
-		it("should handle Android push with object content", async () => {
+		it("should put a payload without a message field in the FCM v1 message field", async () => {
 			mockNotificationSend.mockResolvedValueOnce({
 				notificationId: "android-obj-123",
 				state: "Enqueued",
@@ -480,7 +533,12 @@ describe("AirhornAzure", () => {
 			});
 
 			expect(result.success).toBe(true);
-			expect(mockNotificationSend).toHaveBeenCalled();
+			expect(mockNotificationSend).toHaveBeenCalledWith(
+				expect.objectContaining({
+					body: JSON.stringify({ message: androidMessage.content }),
+				}),
+				{ tagExpression: "android-users" },
+			);
 		});
 	});
 
