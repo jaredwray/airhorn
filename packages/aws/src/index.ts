@@ -154,7 +154,7 @@ export class AirhornAws implements AirhornProvider {
 							DataType: "String",
 							StringValue: smsType || "Transactional",
 						},
-						...(maxPrice !== undefined && {
+						...(maxPrice != null && {
 							"AWS.SNS.SMS.MaxPrice": {
 								DataType: "Number",
 								StringValue: String(maxPrice),

@@ -142,6 +142,15 @@ describe("AirhornAws", () => {
 				MessageGroupId: "group-1",
 			});
 		});
+
+		it("should not make an attribute from a maxPrice of null", async () => {
+			mockSnsPublish.mockResolvedValueOnce({ MessageId: "msg-789" });
+
+			await provider.send(mockMessage, { maxPrice: null });
+
+			const { MessageAttributes } = mockSnsPublish.mock.calls[0][0];
+			expect(MessageAttributes).not.toHaveProperty(["AWS.SNS.SMS.MaxPrice"]);
+		});
 	});
 
 	describe("Email sending", () => {
