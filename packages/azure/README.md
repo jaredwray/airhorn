@@ -156,9 +156,22 @@ await airhorn.send(
 
 Set `platform` to `apple` or `android`. Set `tags` to the tag expression. Airhorn does not read the recipient to choose the platform. A send with no tags does not go to the hub.
 
+For Android, Airhorn sends an FCM v1 notification. Google stopped the FCM legacy API in 2024. The template content is the FCM v1 `message` object:
+
+```typescript
+const androidTemplate = {
+  content: JSON.stringify({
+    notification: { title: 'New Order', body: 'You have a new order' },
+    data: { orderId: '12345' },
+  }),
+};
+```
+
+You can also put this object in a `message` field. FCM v1 does not accept the legacy fields, for example `priority` at the top level. Use `android.priority` as an alternative.
+
 ### Custom Capabilities
 
-You can specify which services to enable using the `capabilities` option:
+By default, the provider enables each service that has a connection string. You can specify which services to enable using the `capabilities` option. The constructor throws an error if a service in `capabilities` has no connection string.
 
 ```typescript
 // SMS only
@@ -198,7 +211,7 @@ const allProvider = new AirhornAzure({
 - `smsConnectionString` (optional): Specific connection string for SMS service
 - `notificationHubConnectionString` (optional): Azure Notification Hub connection string
 - `notificationHubName` (optional): Azure Notification Hub name
-- `capabilities` (optional): Array of `AirhornSendType` values to specify which services to enable (defaults to SMS, MobilePush, and Email)
+- `capabilities` (optional): Array of `AirhornSendType` values to specify which services to enable (defaults to the services that have a connection string)
 
 ## Additional Options
 
@@ -226,9 +239,9 @@ await azureProvider.send(message, {
 ### Azure Notification Hubs
 
 1. Create a Notification Hub namespace and hub in Azure Portal
-2. Configure platform credentials (APNs for iOS, FCM for Android)
+2. Configure platform credentials (APNs for iOS, FCM v1 for Android)
 3. Get your connection string and hub name
-4. Implement device registration in your mobile apps
+4. Implement device registration in your mobile apps. Register Android devices with the FCM v1 platform (`fcmv1`).
 
 ## Azure RBAC Permissions
 

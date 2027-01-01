@@ -67,7 +67,8 @@ export class AirhornPingram implements AirhornProvider {
 	public name = "pingram";
 	public capabilities: AirhornSendType[];
 
-	private client: Pingram;
+	// A send result holds the provider. A log does not show a #private field.
+	#client: Pingram;
 	private notificationType: string;
 	private baseDefaults: Omit<
 		AirhornPingramSendDefaults,
@@ -104,7 +105,7 @@ export class AirhornPingram implements AirhornProvider {
 		this.baseDefaults = baseDefaults;
 		this.channelDefaults = { to, email, sms, mobile_push: mobilePush };
 
-		this.client = new Pingram({
+		this.#client = new Pingram({
 			apiKey: options.apiKey,
 			region: options.region,
 			baseUrl: options.baseUrl,
@@ -246,7 +247,7 @@ export class AirhornPingram implements AirhornProvider {
 		};
 
 		try {
-			const response = await this.client.send(body);
+			const response = await this.#client.send(body);
 
 			result.success = true;
 			result.response = {

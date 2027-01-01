@@ -1,4 +1,5 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: test file
+import { inspect } from "node:util";
 import { AirhornSendType } from "airhorn";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AirhornTwilio } from "../src/index";
@@ -23,11 +24,9 @@ describe("AirhornTwilio", () => {
 	});
 
 	describe("constructor", () => {
-		it("should create instance with both SMS and Email capabilities", () => {
-			expect(provider).toBeDefined();
+		it("should have only the SMS capability without a SendGrid key", () => {
 			expect(provider.name).toBe("twilio");
-			expect(provider.capabilities).toContain(AirhornSendType.SMS);
-			expect(provider.capabilities).toContain(AirhornSendType.Email);
+			expect(provider.capabilities).toEqual([AirhornSendType.SMS]);
 		});
 
 		it("should configure SendGrid when API key is provided", () => {
@@ -268,6 +267,97 @@ describe("AirhornTwilio", () => {
 			expect(result.errors[0].message).toContain(
 				"From email address is required",
 			);
+		});
+	});
+
+	describe("Error credentials", () => {
+		// This error has the shape of the axios error for a request without a response.
+		const createAxiosError = (authorization: string) =>
+			Object.assign(new Error("connect ETIMEDOUT"), {
+				name: "AxiosError",
+				code: "ETIMEDOUT",
+				config: { headers: { Authorization: authorization } },
+				request: { _header: `Authorization: ${authorization}` },
+			});
+
+		it.each([
+			{
+				type: AirhornSendType.SMS,
+				mock: mockTwilioCreate,
+				secret: "Basic QUM6c2VjcmV0",
+			},
+			{
+				type: AirhornSendType.Email,
+				mock: mockSgSend,
+				secret: "Bearer SG.secret",
+			},
+		])(
+			"should not put the credentials in a failed $type result",
+			async ({ type, mock, secret }) => {
+				mock.mockRejectedValueOnce(createAxiosError(secret));
+				const emailProvider = new AirhornTwilio({
+					...mockOptions,
+					sendGridApiKey: "SG.secret",
+				});
+
+				const result = await emailProvider.send({
+					to: "recipient",
+					from: "sender",
+					content: "Test",
+					type,
+				});
+
+				expect(result.success).toBe(false);
+				expect(
+					inspect(result, { depth: null, showHidden: true }),
+				).not.toContain(secret);
+				expect(result.errors[0]).toMatchObject({
+					name: "AxiosError",
+					message: "connect ETIMEDOUT",
+					code: "ETIMEDOUT",
+				});
+				expect(result.response.details.code).toBe("ETIMEDOUT");
+			},
+		);
+
+		it.each([
+			{ thrown: "boom", message: "boom" },
+			{ thrown: null, message: "null" },
+		])(
+			"should make an Error from the thrown value $thrown",
+			async ({ thrown, message }) => {
+				mockTwilioCreate.mockRejectedValueOnce(thrown);
+
+				const result = await provider.send({
+					to: "recipient",
+					from: "sender",
+					content: "Test",
+					type: AirhornSendType.SMS,
+				});
+
+				expect(result.success).toBe(false);
+				expect(result.errors[0]).toBeInstanceOf(Error);
+				expect(result.errors[0].message).toBe(message);
+				expect(result.response.error).toBe(message);
+			},
+		);
+
+		it("should keep the details of an API error", async () => {
+			const apiError = Object.assign(new Error("Invalid 'To' number"), {
+				status: 400,
+				code: 21211,
+				moreInfo: "https://www.twilio.com/docs/errors/21211",
+			});
+			mockTwilioCreate.mockRejectedValueOnce(apiError);
+
+			const result = await provider.send({
+				to: "recipient",
+				from: "sender",
+				content: "Test",
+				type: AirhornSendType.SMS,
+			});
+
+			expect(result.response.details).toBe(apiError);
 		});
 	});
 

@@ -6,7 +6,7 @@ import {
 import { SmsClient } from "@azure/communication-sms";
 import {
 	createAppleNotification,
-	createFcmLegacyNotification,
+	createFcmV1Notification,
 	NotificationHubsClient,
 } from "@azure/notification-hubs";
 import {
@@ -29,45 +29,55 @@ export class AirhornAzure implements AirhornProvider {
 	public name = "azure";
 	public capabilities: AirhornSendType[];
 
-	private emailClient?: EmailClient;
-	private smsClient?: SmsClient;
-	private notificationHubClient?: NotificationHubsClient;
+	// A send result holds the provider. A log does not show a #private field.
+	#emailClient?: EmailClient;
+	#smsClient?: SmsClient;
+	#notificationHubClient?: NotificationHubsClient;
 
 	constructor(options: AirhornAzureOptions) {
-		// Set capabilities from options or default to SMS, MobilePush, and Email
-		this.capabilities = options.capabilities || [
-			AirhornSendType.SMS,
-			AirhornSendType.MobilePush,
-			AirhornSendType.Email,
-		];
+		const isEnabled = (type: AirhornSendType): boolean =>
+			options.capabilities?.includes(type) ?? true;
 
-		// Configure Email client if Email capability is enabled
-		if (this.capabilities.includes(AirhornSendType.Email)) {
-			const emailConnStr =
-				options.emailConnectionString || options.connectionString;
-			if (emailConnStr) {
-				this.emailClient = new EmailClient(emailConnStr);
-			}
+		const smsConnStr = options.smsConnectionString || options.connectionString;
+		if (smsConnStr && isEnabled(AirhornSendType.SMS)) {
+			this.#smsClient = new SmsClient(smsConnStr);
 		}
 
-		// Configure SMS client if SMS capability is enabled
-		if (this.capabilities.includes(AirhornSendType.SMS)) {
-			const smsConnStr =
-				options.smsConnectionString || options.connectionString;
-			if (smsConnStr) {
-				this.smsClient = new SmsClient(smsConnStr);
-			}
+		if (
+			options.notificationHubConnectionString &&
+			options.notificationHubName &&
+			isEnabled(AirhornSendType.MobilePush)
+		) {
+			this.#notificationHubClient = new NotificationHubsClient(
+				options.notificationHubConnectionString,
+				options.notificationHubName,
+			);
 		}
 
-		// Configure Notification Hub client if MobilePush capability is enabled
-		if (this.capabilities.includes(AirhornSendType.MobilePush)) {
-			if (
-				options.notificationHubConnectionString &&
-				options.notificationHubName
-			) {
-				this.notificationHubClient = new NotificationHubsClient(
-					options.notificationHubConnectionString,
-					options.notificationHubName,
+		const emailConnStr =
+			options.emailConnectionString || options.connectionString;
+		if (emailConnStr && isEnabled(AirhornSendType.Email)) {
+			this.#emailClient = new EmailClient(emailConnStr);
+		}
+
+		// Airhorn sends a message to each provider that has the capability. Thus a
+		// capability without a client causes failed sends.
+		const configured: AirhornSendType[] = [];
+		if (this.#smsClient) {
+			configured.push(AirhornSendType.SMS);
+		}
+		if (this.#notificationHubClient) {
+			configured.push(AirhornSendType.MobilePush);
+		}
+		if (this.#emailClient) {
+			configured.push(AirhornSendType.Email);
+		}
+
+		this.capabilities = options.capabilities ?? configured;
+		for (const type of this.capabilities) {
+			if (!configured.includes(type)) {
+				throw new Error(
+					`AirhornAzure has no connection string for the capability: ${type}`,
 				);
 			}
 		}
@@ -124,7 +134,7 @@ export class AirhornAzure implements AirhornProvider {
 		};
 
 		try {
-			if (!this.smsClient) {
+			if (!this.#smsClient) {
 				throw new Error("SMS client is not configured");
 			}
 
@@ -132,12 +142,14 @@ export class AirhornAzure implements AirhornProvider {
 				throw new Error("From phone number is required for SMS messages");
 			}
 
-			const sendResult = await this.smsClient.send({
-				from: message.from,
-				to: [message.to],
-				message: message.content,
-				...options,
-			});
+			const sendResult = await this.#smsClient.send(
+				{
+					from: message.from,
+					to: [message.to],
+					message: message.content,
+				},
+				options,
+			);
 
 			// Check if all messages were sent successfully
 			const successfulMessages = sendResult.filter(
@@ -189,7 +201,7 @@ export class AirhornAzure implements AirhornProvider {
 		};
 
 		try {
-			if (!this.emailClient) {
+			if (!this.#emailClient) {
 				throw new Error("Email client is not configured");
 			}
 
@@ -214,7 +226,7 @@ export class AirhornAzure implements AirhornProvider {
 				headers: options?.headers,
 			};
 
-			const poller = await this.emailClient.beginSend(emailMessage);
+			const poller = await this.#emailClient.beginSend(emailMessage);
 			const sendResult: EmailSendResult = await poller.pollUntilDone();
 
 			result.success = sendResult.status === "Succeeded";
@@ -253,7 +265,7 @@ export class AirhornAzure implements AirhornProvider {
 		};
 
 		try {
-			if (!this.notificationHubClient) {
+			if (!this.#notificationHubClient) {
 				throw new Error("Notification Hub client is not configured");
 			}
 
@@ -285,12 +297,15 @@ export class AirhornAzure implements AirhornProvider {
 							body: JSON.stringify(payload),
 							headers: options.apnsHeaders,
 						})
-					: createFcmLegacyNotification({
-							body: JSON.stringify(payload),
+					: createFcmV1Notification({
+							// FCM v1 rejects a payload that has no message field.
+							body: JSON.stringify(
+								payload.message ? payload : { message: payload },
+							),
 						});
 
 			const notificationResult =
-				await this.notificationHubClient.sendNotification(notification, {
+				await this.#notificationHubClient.sendNotification(notification, {
 					tagExpression: tags,
 				});
 

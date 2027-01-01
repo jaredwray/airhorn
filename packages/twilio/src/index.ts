@@ -44,22 +44,40 @@ export type AirhornTwilioOptions = {
 	timeout?: number;
 };
 
+/**
+ * Make an error that is safe to log. Twilio and SendGrid send with axios. When axios
+ * gets no response, its error contains the request, and the request contains the
+ * account credentials. An error without a request does not change.
+ */
+function toSafeError(error: unknown): Error {
+	const source: Error & {
+		code?: string;
+		status?: number;
+		config?: unknown;
+		request?: unknown;
+	} = error instanceof Error ? error : new Error(String(error));
+	if (source.config === undefined && source.request === undefined) {
+		return source;
+	}
+
+	const { name, message, stack, code, status } = source;
+	return Object.assign(new Error(message), { name, stack, code, status });
+}
+
 export class AirhornTwilio implements AirhornProvider {
 	public name = "twilio";
-	public capabilities: AirhornSendType[] = [
-		AirhornSendType.SMS,
-		AirhornSendType.Email,
-	];
+	public capabilities: AirhornSendType[] = [AirhornSendType.SMS];
 
-	private twilioClient: twilio.Twilio;
-	private sendGrid?: SendGridClient;
+	// A send result holds the provider. A log does not show a #private field.
+	#twilioClient: twilio.Twilio;
+	#sendGrid?: SendGridClient;
 
 	constructor(options: AirhornTwilioOptions) {
 		if (!options.accountSid || !options.authToken) {
 			throw new Error("AirhornTwilio requires accountSid and authToken");
 		}
 
-		this.twilioClient = new Twilio(options.accountSid, options.authToken, {
+		this.#twilioClient = new Twilio(options.accountSid, options.authToken, {
 			region: options.region,
 			edge: options.edge,
 			timeout: options.timeout,
@@ -67,8 +85,9 @@ export class AirhornTwilio implements AirhornProvider {
 
 		// Each instance keeps its own SendGrid client and key.
 		if (options.sendGridApiKey) {
-			this.sendGrid = new sendGridModule.MailService();
-			this.sendGrid.setApiKey(options.sendGridApiKey);
+			this.#sendGrid = new sendGridModule.MailService();
+			this.#sendGrid.setApiKey(options.sendGridApiKey);
+			this.capabilities.push(AirhornSendType.Email);
 		}
 	}
 
@@ -89,12 +108,12 @@ export class AirhornTwilio implements AirhornProvider {
 			}
 
 			if (message.type === AirhornSendType.Email) {
-				if (!this.sendGrid) {
+				if (!this.#sendGrid) {
 					throw new Error(
 						"SendGrid is not configured. Please provide sendGridApiKey in options",
 					);
 				}
-				return this.sendEmail(message, options, this.sendGrid);
+				return this.sendEmail(message, options, this.#sendGrid);
 			}
 
 			throw new Error(
@@ -128,7 +147,7 @@ export class AirhornTwilio implements AirhornProvider {
 				throw new Error("From phone number is required for SMS messages");
 			}
 
-			const twilioMessage = await this.twilioClient.messages.create({
+			const twilioMessage = await this.#twilioClient.messages.create({
 				body: message.content,
 				from: message.from,
 				to: message.to,
@@ -148,11 +167,11 @@ export class AirhornTwilio implements AirhornProvider {
 				errorMessage: twilioMessage.errorMessage,
 			};
 		} catch (error) {
-			const err = error instanceof Error ? error : new Error(String(error));
+			const err = toSafeError(error);
 			result.errors.push(err);
 			result.response = {
 				error: err.message,
-				details: error,
+				details: err,
 			};
 		}
 
@@ -195,11 +214,11 @@ export class AirhornTwilio implements AirhornProvider {
 				body: response[0].body,
 			};
 		} catch (error) {
-			const err = error instanceof Error ? error : new Error(String(error));
+			const err = toSafeError(error);
 			result.errors.push(err);
 			result.response = {
 				error: err.message,
-				details: error,
+				details: err,
 			};
 		}
 

@@ -19,8 +19,9 @@ export class AirhornAws implements AirhornProvider {
 	public name = "aws";
 	public capabilities: AirhornSendType[];
 
-	private snsClient?: SNSClient;
-	private sesClient?: SESClient;
+	// A send result holds the provider. A log does not show a #private field.
+	#snsClient?: SNSClient;
+	#sesClient?: SESClient;
 
 	constructor(options: AirhornAwsOptions) {
 		if (!options.region) {
@@ -48,7 +49,7 @@ export class AirhornAws implements AirhornProvider {
 			this.capabilities.includes(AirhornSendType.SMS) ||
 			this.capabilities.includes(AirhornSendType.MobilePush)
 		) {
-			this.snsClient = new SNSClient({
+			this.#snsClient = new SNSClient({
 				region: options.region,
 				credentials,
 			});
@@ -56,7 +57,7 @@ export class AirhornAws implements AirhornProvider {
 
 		// Configure SES if Email capability is enabled
 		if (this.capabilities.includes(AirhornSendType.Email)) {
-			this.sesClient = new SESClient({
+			this.#sesClient = new SESClient({
 				region: options.region,
 				credentials,
 			});
@@ -113,7 +114,7 @@ export class AirhornAws implements AirhornProvider {
 		};
 
 		try {
-			if (!this.snsClient) {
+			if (!this.#snsClient) {
 				throw new Error("SNS is not configured");
 			}
 
@@ -138,7 +139,9 @@ export class AirhornAws implements AirhornProvider {
 					...options,
 				});
 			} else {
-				// Regular SMS to phone number
+				// SNS reads the SMS settings only from MessageAttributes
+				const { smsType, maxPrice, MessageAttributes, ...snsOptions } =
+					options ?? {};
 				command = new PublishCommand({
 					PhoneNumber: message.to,
 					Message: message.content,
@@ -149,15 +152,21 @@ export class AirhornAws implements AirhornProvider {
 						},
 						"AWS.SNS.SMS.SMSType": {
 							DataType: "String",
-							StringValue: options?.smsType || "Transactional",
+							StringValue: smsType || "Transactional",
 						},
-						...options?.MessageAttributes,
+						...(maxPrice != null && {
+							"AWS.SNS.SMS.MaxPrice": {
+								DataType: "Number",
+								StringValue: String(maxPrice),
+							},
+						}),
+						...MessageAttributes,
 					},
-					...options,
+					...snsOptions,
 				});
 			}
 
-			const response = await this.snsClient.send(command);
+			const response = await this.#snsClient.send(command);
 
 			result.success = true;
 			result.response = {
@@ -189,7 +198,7 @@ export class AirhornAws implements AirhornProvider {
 		};
 
 		try {
-			if (!this.sesClient) {
+			if (!this.#sesClient) {
 				throw new Error("SES is not configured");
 			}
 
@@ -226,7 +235,7 @@ export class AirhornAws implements AirhornProvider {
 				Tags: options?.tags,
 			});
 
-			const response = await this.sesClient.send(command);
+			const response = await this.#sesClient.send(command);
 
 			result.success = true;
 			result.response = {

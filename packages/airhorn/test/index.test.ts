@@ -4,6 +4,10 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { Airhorn, AirhornSendStrategy, AirhornSendType } from "../src/index.js";
 import type { AirhornTemplate } from "../src/template.js";
 import { AirhornWebhookProvider } from "../src/webhook.js";
+import { postWebhook } from "../src/webhook-request.js";
+
+vi.mock("../src/webhook-request.js", () => ({ postWebhook: vi.fn() }));
+const mockPostWebhook = vi.mocked(postWebhook);
 
 describe("Airhorn", () => {
 	test("should be defined", () => {
@@ -22,6 +26,19 @@ describe("Airhorn", () => {
 		const airhorn = new Airhorn({ cache: options });
 		expect(airhorn.cache).toBeDefined();
 		expect(airhorn.cache?.ttl).toBe(5);
+	});
+
+	test("should keep the default cache limits when the cache is true", () => {
+		const limits = (cache?: Cacheable) => ({
+			ttl: cache?.ttl,
+			// Keyv holds the memory store. The memory store has the size limit.
+			lruSize: cache?.primary.store.store.lruSize,
+		});
+		const defaultLimits = limits(new Airhorn().cache);
+
+		expect(defaultLimits.ttl).toBeDefined();
+		expect(defaultLimits.lruSize).toBeGreaterThan(0);
+		expect(limits(new Airhorn({ cache: true }).cache)).toEqual(defaultLimits);
 	});
 
 	test("should be able to enable statistics from options", () => {
@@ -111,11 +128,8 @@ describe("Airhorn", () => {
 });
 
 describe("AirhornSendOptions is optional", () => {
-	const mockFetch = vi.fn();
-
 	beforeEach(() => {
-		vi.clearAllMocks();
-		global.fetch = mockFetch;
+		mockPostWebhook.mockReset();
 	});
 
 	test("can call send without options parameter", async () => {
@@ -126,12 +140,11 @@ describe("AirhornSendOptions is optional", () => {
 		};
 
 		// Mock successful response
-		mockFetch.mockResolvedValueOnce({
-			ok: true,
+		mockPostWebhook.mockResolvedValueOnce({
 			status: 200,
 			statusText: "OK",
-			json: vi.fn().mockResolvedValue({ success: true }),
-			headers: new Headers(),
+			data: { success: true },
+			headers: {},
 		});
 
 		// Call without options - should work
@@ -142,7 +155,7 @@ describe("AirhornSendOptions is optional", () => {
 		);
 
 		expect(result).toBeDefined();
-		expect(mockFetch).toHaveBeenCalled();
+		expect(mockPostWebhook).toHaveBeenCalled();
 	});
 
 	test("can call sendEmail without options parameter", async () => {
@@ -203,12 +216,11 @@ describe("AirhornSendOptions is optional", () => {
 		};
 
 		// Mock successful response
-		mockFetch.mockResolvedValueOnce({
-			ok: true,
+		mockPostWebhook.mockResolvedValueOnce({
 			status: 200,
 			statusText: "OK",
-			json: vi.fn().mockResolvedValue({ success: true }),
-			headers: new Headers(),
+			data: { success: true },
+			headers: {},
 		});
 
 		// Call WITH options - should also work
@@ -220,7 +232,7 @@ describe("AirhornSendOptions is optional", () => {
 		);
 
 		expect(result).toBeDefined();
-		expect(mockFetch).toHaveBeenCalled();
+		expect(mockPostWebhook).toHaveBeenCalled();
 	});
 
 	// Coverage tests for error handling in different strategies

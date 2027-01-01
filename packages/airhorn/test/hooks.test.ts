@@ -9,15 +9,17 @@ import {
 import type { AirhornProviderMessage } from "../src/provider.js";
 import type { AirhornTemplate } from "../src/template.js";
 import { AirhornWebhookProvider } from "../src/webhook.js";
+import { postWebhook } from "../src/webhook-request.js";
+
+vi.mock("../src/webhook-request.js", () => ({ postWebhook: vi.fn() }));
+const mockPostWebhook = vi.mocked(postWebhook);
 
 describe("Airhorn Hooks", () => {
 	let airhorn: Airhorn;
-	const mockFetch = vi.fn();
 
 	beforeEach(() => {
 		airhorn = new Airhorn();
-		vi.clearAllMocks();
-		global.fetch = mockFetch;
+		mockPostWebhook.mockReset();
 	});
 
 	describe("BeforeSend Hook", () => {
@@ -26,13 +28,12 @@ describe("Airhorn Hooks", () => {
 
 			// Mock successful webhook response
 			const mockResponse = {
-				ok: true,
 				status: 200,
 				statusText: "OK",
-				json: vi.fn().mockResolvedValue({ success: true }),
-				headers: new Headers({ "content-type": "application/json" }),
+				data: { success: true },
+				headers: { "content-type": "application/json" },
 			};
-			mockFetch.mockResolvedValueOnce(mockResponse);
+			mockPostWebhook.mockResolvedValueOnce(mockResponse);
 
 			// Create template
 			const template: AirhornTemplate = {
@@ -73,13 +74,12 @@ describe("Airhorn Hooks", () => {
 
 			// Mock successful webhook response
 			const mockResponse = {
-				ok: true,
 				status: 200,
 				statusText: "OK",
-				json: vi.fn().mockResolvedValue({ success: true }),
-				headers: new Headers({ "content-type": "application/json" }),
+				data: { success: true },
+				headers: { "content-type": "application/json" },
 			};
-			mockFetch.mockResolvedValueOnce(mockResponse);
+			mockPostWebhook.mockResolvedValueOnce(mockResponse);
 
 			// Create template
 			const template: AirhornTemplate = {
@@ -106,7 +106,7 @@ describe("Airhorn Hooks", () => {
 			);
 
 			// Verify the modified content was sent
-			expect(mockFetch).toHaveBeenCalledWith(
+			expect(mockPostWebhook).toHaveBeenCalledWith(
 				webhookUrl,
 				expect.objectContaining({
 					body: expect.stringContaining("[MODIFIED] Hello World!"),
@@ -120,13 +120,12 @@ describe("Airhorn Hooks", () => {
 
 			// Mock successful webhook response
 			const mockResponse = {
-				ok: true,
 				status: 200,
 				statusText: "OK",
-				json: vi.fn().mockResolvedValue({ success: true }),
-				headers: new Headers({ "content-type": "application/json" }),
+				data: { success: true },
+				headers: { "content-type": "application/json" },
 			};
-			mockFetch.mockResolvedValueOnce(mockResponse);
+			mockPostWebhook.mockResolvedValueOnce(mockResponse);
 
 			// Create template
 			const template: AirhornTemplate = {
@@ -153,7 +152,7 @@ describe("Airhorn Hooks", () => {
 			);
 
 			// Verify the new URL was used
-			expect(mockFetch).toHaveBeenCalledWith(newUrl, expect.any(Object));
+			expect(mockPostWebhook).toHaveBeenCalledWith(newUrl, expect.any(Object));
 		});
 
 		test("should call multiple BeforeSend hooks in registration order", async () => {
@@ -161,13 +160,12 @@ describe("Airhorn Hooks", () => {
 
 			// Mock successful webhook response
 			const mockResponse = {
-				ok: true,
 				status: 200,
 				statusText: "OK",
-				json: vi.fn().mockResolvedValue({ success: true }),
-				headers: new Headers({ "content-type": "application/json" }),
+				data: { success: true },
+				headers: { "content-type": "application/json" },
 			};
-			mockFetch.mockResolvedValueOnce(mockResponse);
+			mockPostWebhook.mockResolvedValueOnce(mockResponse);
 
 			// Create template
 			const template: AirhornTemplate = {
@@ -205,7 +203,7 @@ describe("Airhorn Hooks", () => {
 			expect(hook3).toHaveBeenCalledTimes(1);
 
 			// Verify final content has all modifications in order
-			expect(mockFetch).toHaveBeenCalledWith(
+			expect(mockPostWebhook).toHaveBeenCalledWith(
 				webhookUrl,
 				expect.objectContaining({
 					body: expect.stringContaining("Original-Hook1-Hook2-Hook3"),
@@ -218,13 +216,12 @@ describe("Airhorn Hooks", () => {
 
 			// Mock successful webhook response
 			const mockResponse = {
-				ok: true,
 				status: 200,
 				statusText: "OK",
-				json: vi.fn().mockResolvedValue({ success: true }),
-				headers: new Headers({ "content-type": "application/json" }),
+				data: { success: true },
+				headers: { "content-type": "application/json" },
 			};
-			mockFetch.mockResolvedValueOnce(mockResponse);
+			mockPostWebhook.mockResolvedValueOnce(mockResponse);
 
 			// Create template
 			const template: AirhornTemplate = {
@@ -269,13 +266,12 @@ describe("Airhorn Hooks", () => {
 
 			// Mock successful webhook response
 			const mockResponse = {
-				ok: true,
 				status: 200,
 				statusText: "OK",
-				json: vi.fn().mockResolvedValue({ success: true }),
-				headers: new Headers({ "content-type": "application/json" }),
+				data: { success: true },
+				headers: { "content-type": "application/json" },
 			};
-			mockFetch.mockResolvedValueOnce(mockResponse);
+			mockPostWebhook.mockResolvedValueOnce(mockResponse);
 
 			// Create template
 			const template: AirhornTemplate = {
@@ -316,13 +312,12 @@ describe("Airhorn Hooks", () => {
 
 			// Mock successful webhook response
 			const mockResponse = {
-				ok: true,
 				status: 200,
 				statusText: "OK",
-				json: vi.fn().mockResolvedValue({ success: true }),
-				headers: new Headers({ "content-type": "application/json" }),
+				data: { success: true },
+				headers: { "content-type": "application/json" },
 			};
-			mockFetch.mockResolvedValueOnce(mockResponse);
+			mockPostWebhook.mockResolvedValueOnce(mockResponse);
 
 			// Create template
 			const template: AirhornTemplate = {
@@ -356,13 +351,12 @@ describe("Airhorn Hooks", () => {
 
 			// Mock successful webhook response
 			const mockResponse = {
-				ok: true,
 				status: 200,
 				statusText: "OK",
-				json: vi.fn().mockResolvedValue({ success: true }),
-				headers: new Headers({ "content-type": "application/json" }),
+				data: { success: true },
+				headers: { "content-type": "application/json" },
 			};
-			mockFetch.mockResolvedValueOnce(mockResponse);
+			mockPostWebhook.mockResolvedValueOnce(mockResponse);
 
 			// Create template
 			const template: AirhornTemplate = {
@@ -393,13 +387,12 @@ describe("Airhorn Hooks", () => {
 
 			// Mock failed webhook response
 			const mockResponse = {
-				ok: false,
 				status: 500,
 				statusText: "Internal Server Error",
-				json: vi.fn().mockResolvedValue({ error: "Server error" }),
-				headers: new Headers({ "content-type": "application/json" }),
+				data: { error: "Server error" },
+				headers: { "content-type": "application/json" },
 			};
-			mockFetch.mockResolvedValueOnce(mockResponse);
+			mockPostWebhook.mockResolvedValueOnce(mockResponse);
 
 			// Create template
 			const template: AirhornTemplate = {
@@ -432,13 +425,12 @@ describe("Airhorn Hooks", () => {
 
 			// Mock successful webhook response
 			const mockResponse = {
-				ok: true,
 				status: 200,
 				statusText: "OK",
-				json: vi.fn().mockResolvedValue({ success: true }),
-				headers: new Headers({ "content-type": "application/json" }),
+				data: { success: true },
+				headers: { "content-type": "application/json" },
 			};
-			mockFetch.mockResolvedValueOnce(mockResponse);
+			mockPostWebhook.mockResolvedValueOnce(mockResponse);
 
 			// Create template
 			const template: AirhornTemplate = {
@@ -466,13 +458,12 @@ describe("Airhorn Hooks", () => {
 
 			// Mock successful webhook response
 			const mockResponse = {
-				ok: true,
 				status: 200,
 				statusText: "OK",
-				json: vi.fn().mockResolvedValue({ success: true }),
-				headers: new Headers({ "content-type": "application/json" }),
+				data: { success: true },
+				headers: { "content-type": "application/json" },
 			};
-			mockFetch.mockResolvedValueOnce(mockResponse);
+			mockPostWebhook.mockResolvedValueOnce(mockResponse);
 
 			// Create template
 			const template: AirhornTemplate = {
@@ -515,13 +506,12 @@ describe("Airhorn Hooks", () => {
 
 			// Mock successful webhook response
 			const mockResponse = {
-				ok: true,
 				status: 200,
 				statusText: "OK",
-				json: vi.fn().mockResolvedValue({ success: true }),
-				headers: new Headers({ "content-type": "application/json" }),
+				data: { success: true },
+				headers: { "content-type": "application/json" },
 			};
-			mockFetch.mockResolvedValueOnce(mockResponse);
+			mockPostWebhook.mockResolvedValueOnce(mockResponse);
 
 			// Create template
 			const template: AirhornTemplate = {
@@ -576,20 +566,18 @@ describe("Airhorn Hooks", () => {
 			airhorn.addProvider(provider2);
 
 			// Mock first provider to fail, second to succeed
-			mockFetch
+			mockPostWebhook
 				.mockResolvedValueOnce({
-					ok: false,
 					status: 500,
 					statusText: "Error",
-					json: vi.fn().mockResolvedValue({}),
-					headers: new Headers(),
+					data: {},
+					headers: {},
 				})
 				.mockResolvedValueOnce({
-					ok: true,
 					status: 200,
 					statusText: "OK",
-					json: vi.fn().mockResolvedValue({ success: true }),
-					headers: new Headers({ "content-type": "application/json" }),
+					data: { success: true },
+					headers: { "content-type": "application/json" },
 				});
 
 			const template: AirhornTemplate = {
@@ -619,13 +607,12 @@ describe("Airhorn Hooks", () => {
 
 			// Mock successful webhook response
 			const mockResponse = {
-				ok: true,
 				status: 200,
 				statusText: "OK",
-				json: vi.fn().mockResolvedValue({ success: true }),
-				headers: new Headers({ "content-type": "application/json" }),
+				data: { success: true },
+				headers: { "content-type": "application/json" },
 			};
-			mockFetch.mockResolvedValueOnce(mockResponse);
+			mockPostWebhook.mockResolvedValueOnce(mockResponse);
 
 			const beforeSendSpy = vi.fn();
 			const afterSendSpy = vi.fn();

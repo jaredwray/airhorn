@@ -10,7 +10,10 @@ import type {
 } from "./provider.js";
 import { AirhornStatistics } from "./statistics.js";
 import type { AirhornTemplate } from "./template.js";
-import { AirhornWebhookProvider } from "./webhook.js";
+import {
+	type AirhornWebhookOptions,
+	AirhornWebhookProvider,
+} from "./webhook.js";
 
 export enum AirhornSendStrategy {
 	All = "All",
@@ -172,6 +175,10 @@ export type AirhornOptions = {
 	 */
 	useWebhookProvider?: boolean;
 	/**
+	 * The options for the built-in webhook provider.
+	 */
+	webhook?: AirhornWebhookOptions;
+	/**
 	 * The send strategy to use when sending messages.
 	 * @default AirhornSendStrategy.RoundRobin
 	 */
@@ -189,19 +196,18 @@ export class Airhorn extends Hookified {
 	private _sendStrategy: AirhornSendStrategy = AirhornSendStrategy.RoundRobin;
 	private _statistics: AirhornStatistics = new AirhornStatistics();
 	private _providers: Array<AirhornProvider> = [];
-	private _roundRobinIndex: number = 0;
+	private _roundRobinIndexes = new Map<AirhornSendType, number>();
 	private _ecto = new Ecto({ cache: true });
 
 	constructor(options?: AirhornOptions) {
 		// biome-ignore format: long format
 		super({ throwOnHookError: options?.throwOnErrors ?? false, throwOnEmptyListeners: false, throwOnEmitError: options?.throwOnErrors ?? false });
 
-		if (options?.cache !== undefined) {
-			if (options?.cache === false) {
-				this._ecto = new Ecto({ cache: false });
-			} else {
-				this._ecto.cache = new Cacheable(options?.cache as CacheableOptions);
-			}
+		// The initial Ecto instance has a cache with limits. Keep it when cache is true.
+		if (options?.cache === false) {
+			this._ecto = new Ecto({ cache: false });
+		} else if (typeof options?.cache === "object") {
+			this._ecto.cache = new Cacheable(options.cache);
 		}
 
 		if (options?.statistics !== undefined) {
@@ -210,7 +216,7 @@ export class Airhorn extends Hookified {
 
 		// Add default webhook provider unless explicitly disabled
 		if (options?.useWebhookProvider !== false) {
-			this._providers.push(new AirhornWebhookProvider());
+			this._providers.push(new AirhornWebhookProvider(options?.webhook));
 		}
 
 		if (options?.providers !== undefined) {
@@ -558,11 +564,11 @@ export class Airhorn extends Hookified {
 			options,
 			result,
 			async (providers, message) => {
-				const providerIndex = this._roundRobinIndex % providers.length;
+				const providerIndex =
+					(this._roundRobinIndexes.get(type) ?? 0) % providers.length;
 				const provider = providers[providerIndex];
 				if (provider) {
-					this._roundRobinIndex =
-						(this._roundRobinIndex + 1) % providers.length;
+					this._roundRobinIndexes.set(type, providerIndex + 1);
 
 					try {
 						const providerResult = await this.executeSend(
@@ -869,4 +875,5 @@ export type {
 	AirhornProvider,
 	AirhornProviderMessage,
 	AirhornProviderSendResult,
+	AirhornWebhookOptions,
 };

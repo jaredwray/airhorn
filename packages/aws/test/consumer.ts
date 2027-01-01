@@ -12,3 +12,11 @@ const provider = new AirhornAws({
 if (provider.name !== "aws") {
 	throw new Error(`The provider name is not correct: ${provider.name}`);
 }
+
+// A send result holds the provider. While a request is in progress, the SDK
+// clients hold its access key ID and its session token. Thus a log of the result
+// must not show the SDK clients.
+const shown = Reflect.ownKeys(provider).join();
+if (shown !== "name,capabilities") {
+	throw new Error(`The provider shows its SDK clients: ${shown}`);
+}

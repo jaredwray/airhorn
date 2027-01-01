@@ -365,4 +365,61 @@ describe("AirhornStatistics", () => {
 		expect(firstEntry.startTime).toBeInstanceOf(Date);
 		expect(firstEntry.duration).toBe(25);
 	});
+
+	test("should keep only the most recent entries and keep the totals", () => {
+		const stats = new AirhornStatistics({ enabled: true, maxEntries: 3 });
+		const submit = (duration: number, success: boolean) =>
+			stats.submit({
+				to: `user${duration}@example.com`,
+				from: "sender@example.com",
+				providerType: AirhornSendType.Email,
+				startTime: new Date(),
+				duration,
+				success,
+			});
+
+		submit(500, false);
+		for (const duration of [10, 20, 30, 40]) {
+			submit(duration, true);
+		}
+
+		expect(stats.executionTimes.map((entry) => entry.duration)).toEqual([
+			20, 30, 40,
+		]);
+		expect(stats.totalSends).toBe(5);
+		expect(stats.totalSendSuccesses).toBe(4);
+		expect(stats.totalSendFailures).toBe(1);
+		expect(stats.averageExecutionTime).toBe(120);
+		expect(stats.slowestExecutionTimes[0].duration).toBe(500);
+		expect(stats.fastestExecutionTimes[0].duration).toBe(10);
+
+		stats.maxEntries = 1;
+		expect(stats.executionTimes.map((entry) => entry.duration)).toEqual([40]);
+		expect(stats.totalSends).toBe(5);
+	});
+
+	test("should have a limit by default", () => {
+		const stats = new AirhornStatistics({ enabled: true });
+		expect(stats.maxEntries).toBe(1000);
+		for (let duration = 0; duration <= stats.maxEntries; duration++) {
+			stats.submit({
+				to: "user@example.com",
+				from: "sender@example.com",
+				providerType: AirhornSendType.Email,
+				startTime: new Date(),
+				duration,
+				success: true,
+			});
+		}
+
+		expect(stats.executionTimes).toHaveLength(stats.maxEntries);
+		expect(stats.totalSends).toBe(stats.maxEntries + 1);
+	});
+
+	test.each([0, -1, 1.5, Number.NaN])(
+		"should reject %s as the maximum number of entries",
+		(maxEntries) => {
+			expect(() => new AirhornStatistics({ maxEntries })).toThrow(RangeError);
+		},
+	);
 });
