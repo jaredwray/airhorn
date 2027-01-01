@@ -189,7 +189,7 @@ export class Airhorn extends Hookified {
 	private _sendStrategy: AirhornSendStrategy = AirhornSendStrategy.RoundRobin;
 	private _statistics: AirhornStatistics = new AirhornStatistics();
 	private _providers: Array<AirhornProvider> = [];
-	private _roundRobinIndex: number = 0;
+	private _roundRobinIndexes = new Map<AirhornSendType, number>();
 	private _ecto = new Ecto({ cache: true });
 
 	constructor(options?: AirhornOptions) {
@@ -557,11 +557,11 @@ export class Airhorn extends Hookified {
 			options,
 			result,
 			async (providers, message) => {
-				const providerIndex = this._roundRobinIndex % providers.length;
+				const providerIndex =
+					(this._roundRobinIndexes.get(type) ?? 0) % providers.length;
 				const provider = providers[providerIndex];
 				if (provider) {
-					this._roundRobinIndex =
-						(this._roundRobinIndex + 1) % providers.length;
+					this._roundRobinIndexes.set(type, providerIndex + 1);
 
 					try {
 						const providerResult = await this.executeSend(

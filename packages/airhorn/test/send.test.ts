@@ -423,6 +423,28 @@ describe("Airhorn send function", () => {
 		expect(mockFetch).toHaveBeenCalledTimes(3);
 	});
 
+	test("sendRoundRobin should cycle through the providers of each type separately", async () => {
+		const createProvider = (name: string, type: AirhornSendType) => ({
+			name,
+			capabilities: [type],
+			send: async () => ({ success: true, response: {}, errors: [] }),
+		});
+		airhorn.providers = [
+			createProvider("sms-1", AirhornSendType.SMS),
+			createProvider("sms-2", AirhornSendType.SMS),
+			createProvider("email-1", AirhornSendType.Email),
+		];
+
+		const used: Array<string | undefined> = [];
+		for (let count = 0; count < 4; count++) {
+			const sms = await airhorn.sendSMS("+1", { content: "Hello" }, {});
+			used.push(sms.providers[0]?.name);
+			await airhorn.sendEmail("a@example.com", { content: "Hello" }, {});
+		}
+
+		expect(used).toEqual(["sms-1", "sms-2", "sms-1", "sms-2"]);
+	});
+
 	test("sendAll should handle no providers available", async () => {
 		airhorn.providers = [];
 
