@@ -597,6 +597,10 @@ The webhook payload posted to the URL includes the rendered `content`, the `from
 
 Airhorn does not follow a redirect. A 3xx response is a failed send.
 
+The webhook provider does not use a proxy. It connects directly to the receiver. `NODE_USE_ENV_PROXY`, the proxy environment variables, and a global `fetch` dispatcher have no effect on it.
+
+If the URL contains user information, for example `https://user:password@example.com/hook`, Airhorn sends it in a Basic `Authorization` header.
+
 ## Webhook Options
 
 Use the `webhook` option to change the limits of the built-in webhook provider:
@@ -612,8 +616,10 @@ const airhorn = new Airhorn({
 ```
 
 - `allowPrivateNetwork` (default `false`): Permits a webhook to a private address.
-- `timeout` (default `30000`): The time limit in milliseconds for the full request.
-- `maxResponseBytes` (default `1048576`): The maximum number of bytes to read from the response body. For a larger body, `response.data` is an empty object.
+- `timeout` (default `30000`): The time limit in milliseconds for the full request. The value must be a whole number from 1 to 2147483647.
+- `maxResponseBytes` (default `1048576`): The maximum number of bytes to read from the response body. For a larger body, `response.data` is an empty object. The value must be a whole number that is 1 or more.
+
+The constructor gives a `RangeError` for a `timeout` or a `maxResponseBytes` value that is not in these limits.
 
 By default, a webhook to a private address is a failed send. Examples are `localhost`, `10.0.0.1`, and the cloud metadata address `169.254.169.254`. Airhorn examines the address that the host name resolves to. Thus a public host name cannot point to a private service.
 
@@ -640,7 +646,7 @@ console.log(`Minimum Execution Time: ${airhorn.statistics.minimumExecutionTime} 
 console.log(`Maximum Execution Time: ${airhorn.statistics.maxExecutionTime} ms`);
 
 // execution time data Array<SendStatistic>
-console.log(`All Execution Times: ${airhorn.statistics.executionTimes}`);
+console.log(`Most Recent Execution Times: ${airhorn.statistics.executionTimes}`);
 console.log(`Slowest Execution Times: ${airhorn.statistics.slowestExecutionTimes}`);
 console.log(`Fastest Execution Times: ${airhorn.statistics.fastestExecutionTimes}`);
 ```
