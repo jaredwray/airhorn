@@ -1,10 +1,11 @@
+import dns from "node:dns";
 import http, {
 	type IncomingHttpHeaders,
 	type RequestListener,
 	type ServerResponse,
 } from "node:http";
 import net, { type AddressInfo } from "node:net";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { Airhorn, AirhornSendType } from "../src/index.js";
 import type { AirhornProviderMessage } from "../src/provider.js";
 import type { AirhornTemplate } from "../src/template.js";
@@ -63,6 +64,7 @@ describe("AirhornWebhookProvider", () => {
 	});
 
 	afterEach(async () => {
+		vi.restoreAllMocks();
 		server.closeAllConnections();
 		await new Promise((resolve) => server.close(resolve));
 	});
@@ -162,6 +164,31 @@ describe("AirhornWebhookProvider", () => {
 				"Webhook request failed: socket hang up",
 			);
 			expect(result.response).toEqual({ error: "socket hang up" });
+		});
+
+		// Node.js gives an AggregateError when each address of a host refuses the
+		// connection. This error has a code and no message.
+		test("should report the error code when the error has no message", async () => {
+			vi.spyOn(dns, "lookup").mockImplementation(((
+				_hostname: string,
+				_options: unknown,
+				callback: (...values: Array<unknown>) => void,
+			) =>
+				callback(null, [
+					{ address: "127.0.0.1", family: 4 },
+					{ address: "::1", family: 6 },
+				])) as never);
+			await new Promise((resolve) => server.close(resolve));
+
+			const result = await provider.send(
+				createMessage(`http://two-addresses.test:${port}/webhook`),
+			);
+
+			expect(result.success).toBe(false);
+			expect(result.errors[0].message).toBe(
+				"Webhook request failed: ECONNREFUSED",
+			);
+			expect(result.response).toEqual({ error: "ECONNREFUSED" });
 		});
 
 		test("should use one connection for two webhooks to one receiver", async () => {

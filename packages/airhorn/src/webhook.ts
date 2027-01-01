@@ -67,7 +67,9 @@ export class AirhornWebhookProvider implements AirhornProvider {
 			});
 			success = response.status >= 200 && response.status < 300;
 		} catch (error) {
-			const { message: reason } = error as Error;
+			// An AggregateError from a host with two addresses has no message.
+			const { message: text, code } = error as NodeJS.ErrnoException;
+			const reason = text || code;
 			errors.push(new Error(`Webhook request failed: ${reason}`));
 			response = { error: reason };
 		}
